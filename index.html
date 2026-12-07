@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Atlas">
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Atlas</title>
+<style>
+:root{
+  --bg:#0e1116; --panel:#161b22; --panel2:#1c222b; --line:#2a313c; --text:#e6e9ee; --muted:#8b95a5;
+  --accent:#5aa9ff; --warn:#f0b44c; --bad:#ef6b6b; --good:#4cc38a; --cell:#1a1f27;
+  --topbar:56px; --sel:50px; --tabs:46px; --bottom:128px; --gap:10px;
+  --grid:min(calc((100vw - 3*var(--gap) - env(safe-area-inset-left) - env(safe-area-inset-right))/2),
+             calc(100vh - var(--topbar) - var(--sel) - var(--banner,0px) - var(--tabs) - var(--bottom) - 4*var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:14px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow:hidden}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.3)}
+button.primary{background:#1f4f86;border-color:#2d6bb3}
+button.on{background:#24496f;border-color:var(--accent);color:#fff}
+button.small{min-height:34px;padding:0 10px;font-size:13px}
+button:disabled{opacity:.4}
+input[type=text],textarea,select{background:#0b0e13;border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none}
+input[type=text]:focus,textarea:focus{border-color:var(--accent)}
+.muted{color:var(--muted)} .warn{color:var(--warn)} .bad{color:var(--bad)} .good{color:var(--good)}
+
+/* top bar */
+#top{height:var(--topbar);display:flex;align-items:center;gap:8px;padding:0 var(--gap);border-bottom:1px solid var(--line);background:var(--panel)}
+#search{flex:0 1 300px;min-width:160px}
+#spotTitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#spotTitle .muted{font-weight:400}
+#rngBox{display:flex;align-items:center;gap:6px}
+#rng{min-width:64px;height:42px;border-radius:10px;background:#2a2140;border:1px solid #5b4699;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* tabs row */
+#tabsRow{height:var(--tabs);display:flex;gap:var(--gap);padding:6px var(--gap) 0;justify-content:center}
+.tabgroup{width:var(--grid);display:flex;gap:6px;overflow-x:auto;align-items:center;scrollbar-width:none}
+.tabgroup::-webkit-scrollbar{display:none}
+.tabgroup .label{color:var(--muted);font-size:12px;margin-right:2px;white-space:nowrap}
+.tabgroup button{white-space:nowrap;min-height:36px}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* grids */
+#gridsRow{display:flex;gap:var(--gap);padding:var(--gap);padding-bottom:0;justify-content:center}
+.gridWrap{width:var(--grid)}
+.gridHead{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;height:20px;margin-bottom:4px;white-space:nowrap;overflow:hidden}
+.gridHead b{font-size:14px}
+.grid{width:var(--grid);height:calc(var(--grid) - 24px);display:grid;grid-template-columns:repeat(13,1fr);grid-template-rows:repeat(13,1fr);gap:2px;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation;position:relative}
+.cell{position:relative;background:var(--cell);border-radius:4px;overflow:hidden;display:flex;align-items:flex-start;justify-content:flex-start}
+.cell .fill{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:row}
+.cell .seg{height:100%}
+.cell .t{position:relative;z-index:1;font-size:calc(var(--grid)/13*0.27);font-weight:600;padding:2px 3px;text-shadow:0 1px 2px rgba(0,0,0,.8);line-height:1}
+.cell .c{position:absolute;z-index:1;right:2px;bottom:2px;font-size:max(8px,calc(var(--grid)/13*0.21));color:#c3cad5;opacity:.7;text-shadow:0 1px 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums;line-height:1}
+.cell .c.w{opacity:1;color:#fff;font-weight:600}
+.cell .f{position:absolute;z-index:1;left:2px;bottom:2px;line-height:1;font-weight:600;font-size:max(8.5px,calc(var(--grid)/13*0.23));opacity:.9;text-shadow:0 1px 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums}
+.cell.sel{outline:3px solid #fff;outline-offset:-2px;z-index:2}
+.cell.dim .t{opacity:.45}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;
+  background:rgba(14,17,22,.78);border-radius:8px;z-index:5;flex-direction:column;gap:10px}
+
+/* bottom */
+#bottom{height:var(--bottom);display:flex;gap:var(--gap);padding:var(--gap)}
+#bottom > div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;overflow:auto}
+#compare{flex:1.25} #hand{flex:1}
+.kv{display:grid;grid-template-columns:auto auto auto auto;gap:2px 14px;font-size:13px;font-variant-numeric:tabular-nums}
+.kv .h{color:var(--muted);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}
+.chip{font-size:11px;padding:1px 5px;border-radius:5px;background:var(--panel2);border:1px solid var(--line)}
+.banner{font-size:12px;padding:4px 8px;border-radius:8px;background:#3a2d12;color:#f6d38c;margin:0 var(--gap)}
+
+/* drawers */
+.drawer{position:fixed;top:0;bottom:0;right:0;width:min(560px,92vw);background:var(--panel);border-left:1px solid var(--line);
+  transform:translateX(105%);transition:transform .18s ease;z-index:20;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 14px) 14px 14px}
+.drawer.left{left:0;right:auto;border-left:none;border-right:1px solid var(--line);transform:translateX(-105%);
+  padding-left:calc(env(safe-area-inset-left) + 14px);padding-right:14px}
+.drawer.open{transform:none}
+.drawer h2{margin:0;font-size:18px}
+.drawer .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.drawer .body{overflow:auto;flex:1;display:flex;flex-direction:column;gap:12px;padding-bottom:30px}
+.sect{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sect h3{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:15;display:none}
+#scrim.show{display:block}
+textarea{width:100%;min-height:110px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.hist{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.hist span{font-size:12px;padding:3px 7px;border-radius:7px;background:#0b0e13;border:1px solid var(--line)}
+.hist span.fold{color:var(--muted)}
+.list button{width:100%;text-align:left;justify-content:flex-start;margin-bottom:6px;min-height:46px;padding:6px 12px;line-height:1.3}
+.modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(620px,92vw);max-height:80vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#24496f;border:1px solid var(--accent);padding:10px 16px;border-radius:12px;z-index:50;display:none;max-width:80vw}
+#selBar{height:var(--sel);display:flex;align-items:center;gap:8px;padding:0 var(--gap);border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#selBar::-webkit-scrollbar{display:none}
+select{min-height:40px;padding:6px 10px}
+.lbl{color:var(--muted);font-size:12px}
+.posbtn{min-width:46px;padding:0 8px}
+#subBtns button{min-height:34px;padding:0 7px;font-size:12px}
+#sitBtns button,#sizeBtns button,#viewBtns button{min-height:38px;padding:0 8px;font-size:13px}
+#oppTabs .vb{min-width:38px;padding:0 4px} #oppTabs{gap:4px} #oppTabs button.small{padding:0 7px}
+@media (max-width:1160px){ #top{gap:5px} #top .posbtn{min-width:40px;padding:0 6px} #viewBtns button{padding:0 6px} #rngBox > .muted{display:none} #selFmt{max-width:86px} }
+@media (max-width:1160px){ #oppTabs .vb{min-width:33px;padding:0 3px;font-size:13px} #oppTabs button.small{padding:0 6px} #oppTabs .slbl{font-size:10px!important} #oppTabs{gap:4px} }
+#oppTabs .chip2{border-style:dashed}
+#posBtns{display:flex;gap:4px}
+#spotTitle{flex:1;min-width:0}
+.grid2{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+#drawerBoard{width:min(600px,94vw)}
+.cardpick{display:grid;grid-template-columns:repeat(13,1fr);gap:3px}
+.cardpick button{min-height:34px;padding:0;font-size:13px;font-weight:700;border-radius:6px}
+.cardpick button.used{opacity:.25}
+.cardpick button.on{outline:2px solid #fff;outline-offset:-2px}
+.s-s{color:#c9d1db}.s-h{color:#ff6b6b}.s-d{color:#5aa9ff}.s-c{color:#4cc38a}
+.bslot{display:inline-flex;align-items:center;justify-content:center;width:46px;height:56px;border-radius:8px;background:#0b0e13;border:1px solid var(--line);font-size:20px;font-weight:700}
+table.btab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+table.btab th{color:var(--muted);font-weight:500;text-align:right;padding:3px 6px;border-bottom:1px solid var(--line)}
+table.btab th:first-child,table.btab td:first-child{text-align:left}
+table.btab td{padding:3px 6px;text-align:right;border-bottom:1px solid #20262f}
+table.btab tr.sec td{color:var(--muted);font-size:12px;padding-top:8px;border-bottom:none}
+table.btab tr.tot td{font-weight:700}
+.bbar{display:inline-block;height:6px;border-radius:3px;vertical-align:middle;margin-left:6px}
+</style>
+</head>
+<body>
+
+<div id="top">
+  <select id="selFmt" title="Table format"></select>
+  <span class="lbl">Hero</span><div id="posBtns"></div>
+  <div style="flex:1"></div>
+  <span id="viewBtns" style="display:flex;gap:3px"><button data-v="both" title="Both grids">Both</button><button data-v="hero" title="Hero only">Hero</button><button data-v="opp" title="Villain only">Villain</button><button data-v="overlap" title="Overlap">Overlap</button></span>
+  <div id="rngBox"><span class="muted" style="font-size:12px">RNG</span><div id="rng" title="Tap to reroll">--</div><button id="btnRoll" class="small" title="Reroll" style="min-width:40px;padding:0 8px;font-size:18px">&#x27F3;</button></div>
+  <button id="btnImport" class="primary">Import</button>
+  <button id="btnData">Data</button>
+</div>
+<div id="selBar">
+  <div id="sitBtns" style="display:flex;gap:4px"></div>
+  <span id="subBtns" style="display:none;gap:3px;align-items:center;padding-left:4px;border-left:1px solid var(--line)"></span>
+  <span id="sizeWrap" style="display:none;gap:4px;align-items:center"><span class="lbl">Size</span><span id="sizeBtns" style="display:flex;gap:4px"></span></span>
+  <div id="spotTitle" class="muted" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px"></div>
+
+</div>
+
+<div id="banner" class="banner" style="display:none"></div>
+
+<div id="tabsRow">
+  <div class="tabgroup" id="heroTabs"></div>
+  <div class="tabgroup" id="oppTabs"></div>
+</div>
+
+<div id="gridsRow">
+  <div class="gridWrap"><div class="gridHead" id="heroHead"></div><div class="grid" id="heroGrid"></div></div>
+  <div class="gridWrap"><div class="gridHead" id="oppHead"></div><div class="grid" id="oppGrid"></div></div>
+</div>
+
+<div id="bottom">
+  <div id="compare"></div>
+  <div id="hand"><span class="muted">Tap a hand on either grid.</span></div>
+</div>
+
+<div id="scrim"></div>
+
+<!-- Import drawer -->
+<div class="drawer" id="drawerImport">
+  <div class="head"><h2>Import a range</h2><button id="closeImport">Close</button></div>
+  <div class="body">
+    <div class="sect"><h3>1. Paste the range copied from the solver</h3>
+      <textarea id="impText" placeholder="AA, AKs, AKo, KJo:0.931128467, QJo:0.327736785, 98s:0.534789898" autocapitalize="off" spellcheck="false"></textarea>
+      <div id="impPreview" class="muted" style="font-size:13px;margin-top:6px">Waiting for text.</div>
+    </div>
+    <div class="sect"><h3>2. Which spot?</h3>
+      <div class="grid2" id="impSpot"></div>
+    </div>
+    <div class="sect"><h3>3. Which action is this range?</h3>
+      <div class="row" id="impActions"></div>
+      <div class="row" style="margin-top:6px"><span class="muted">Raise size</span><input type="text" id="impSize" placeholder="e.g. 8" style="width:110px" inputmode="decimal"><span class="muted" style="font-size:12px">exactly as the solver shows it</span></div>
+      <div class="row" style="margin-top:6px"><input type="text" id="impNote" placeholder="Note (optional)" style="flex:1"></div>
+      <div class="row" style="margin-top:8px"><label style="font-size:13px"><input type="checkbox" id="impAllNonFold"> After saving, these are <b>all</b> the non-fold actions at this spot - fill in Fold as 100% minus them</label></div>
+    </div>
+    <div class="row"><button class="primary" id="impSave" style="flex:1;min-height:48px">Save range</button></div>
+  </div>
+</div>
+
+<!-- Board drawer -->
+<div class="drawer" id="drawerBoard">
+  <div class="head"><h2>Board</h2><button id="closeBoard">Close</button></div>
+  <div class="body">
+    <div class="sect">
+      <div class="row" style="gap:6px"><span id="boardSlots" class="row" style="gap:6px"></span>
+        <input type="text" id="boardText" placeholder="e.g. Ah Kd 7c" autocapitalize="off" spellcheck="false" style="width:130px">
+        <button class="small" id="boardClear">Clear</button></div>
+      <div class="cardpick" id="cardPick" style="margin-top:8px"></div>
+    </div>
+    <div class="sect"><div id="boardResult" class="muted">Choose 3 to 5 board cards.</div></div>
+  </div>
+</div>
+
+<!-- Data drawer -->
+<div class="drawer" id="drawerData">
+  <div class="head"><h2>Data &amp; settings</h2><button id="closeData">Close</button></div>
+  <div class="body">
+    <div class="sect"><h3>Backup</h3>
+      <div id="dataStats" class="muted" style="margin-bottom:8px"></div>
+      <div class="row"><button class="primary" id="btnExport">Export backup</button><button id="btnShare">Share backup&hellip;</button></div>
+      <div class="row" style="margin-top:8px"><span class="muted">Restore:</span><input type="file" id="fileBackup" accept=".json,application/json"></div>
+      <div class="row" style="margin-top:6px"><label><input type="radio" name="restoreMode" value="merge" checked> Merge with current</label><label><input type="radio" name="restoreMode" value="replace"> Replace everything</label></div>
+    </div>
+    <div class="sect"><h3>Ranges at the current spot</h3><div id="spotRanges" class="muted">No spot loaded.</div></div>
+    <div class="sect"><h3>Settings</h3>
+      <div class="row"><span>RNG order:</span><button class="small" id="rngAggr">Aggressive first</button><button class="small" id="rngPass">Passive first</button></div>
+      <div class="row" style="margin-top:6px"><label><input type="checkbox" id="optFreq"> Show frequencies on grid</label></div>
+      <div style="margin-top:10px;font-size:13px">Default sizes in the Import form <span class="muted">(you can always type over them)</span></div>
+      <div class="row" id="defSizes" style="margin-top:6px;font-size:13px"></div>
+    </div>
+    <div class="sect"><h3>Storage</h3><div id="storageInfo" class="muted" style="font-size:13px"></div></div>
+    <div class="sect"><h3>Danger zone</h3><button id="btnWipe" style="border-color:#7a2f2f">Delete all ranges&hellip;</button></div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script>
+
+"use strict";
+/* =====================================================================
+   CORE: hands, parser, betting order, classification (no DOM)
+   ===================================================================== */
+const RANKS = "AKQJT98765432";
+const POS = ["U2","U3","EP","MP","CO","BU","SB","BB"];
+const POS_ALIAS = {U2:"U2",U3:"U3",EP:"EP",MP:"MP",CO:"CO",BU:"BU",BTN:"BU",BUTTON:"BU",SB:"SB",BB:"BB",
+  // Atlas Capture / common 8-max names (first to act = U2)
+  UTG:"U2","UTG+1":"U3",UTG1:"U3",LJ:"EP",LOJACK:"EP",HJ:"MP",HIJACK:"MP",CUTOFF:"CO"};
+const HANDS = [];             // 169 in grid order
+for (let i=0;i<13;i++) for (let j=0;j<13;j++) HANDS.push(handAt(i,j));
+function handAt(i,j){ return i===j ? RANKS[i]+RANKS[i] : i<j ? RANKS[i]+RANKS[j]+"s" : RANKS[j]+RANKS[i]+"o"; }
+function combos(h){ return h.length===2 ? 6 : h[2]==="s" ? 4 : 12; }
+const TOTAL_COMBOS = 1326;
+
+/* Parse the solver's text: "AA, AKs, KJo:0.931128467". Frequencies kept as the exact strings. */
+function parseRange(text){
+  const out = {freqs:{}, errors:[], warnings:[], tokens:0};
+  const cleaned = String(text||"").replace(/\s*:\s*/g, ":");
+  const toks = cleaned.split(/[\s,;]+/).filter(Boolean);
+  for (const tok of toks){
+    out.tokens++;
+    if (/^[AKQJT2-9][cdhs][AKQJT2-9][cdhs]/i.test(tok)){ out.errors.push(`"${tok}": suit-specific combos are not supported in V1`); continue; }
+    if (/[+\-]/.test(tok.replace(/:.*/,""))){ out.errors.push(`"${tok}": shorthand ranges (like TT+ or A5s-A2s) are not supported - paste the solver's full list`); continue; }
+    const m = /^([AKQJT2-9])([AKQJT2-9])([sSoO]?)(?::([0-9]*\.?[0-9]+))?$/.exec(tok);
+    if (!m){ out.errors.push(`"${tok}": not a hand or frequency I recognise`); continue; }
+    let r1=m[1].toUpperCase(), r2=m[2].toUpperCase(), sfx=(m[3]||"").toLowerCase(), f=m[4];
+    if (RANKS.indexOf(r1) > RANKS.indexOf(r2)){ [r1,r2]=[r2,r1]; out.warnings.push(`"${tok}" read as ${r1}${r2}${sfx}`); }
+    if (r1===r2 && sfx){ out.errors.push(`"${tok}": a pair cannot be suited/offsuit`); continue; }
+    if (r1!==r2 && !sfx){ out.errors.push(`"${tok}": needs s or o (suited/offsuit)`); continue; }
+    const hand = r1+r2+sfx;
+    if (f===undefined) f = "1";                       // listed without frequency = 100%
+    if (Number(f) > 1){ out.errors.push(`"${tok}": frequency above 1`); continue; }
+    if (hand in out.freqs){ out.errors.push(`${hand} is listed more than once`); continue; }
+    out.freqs[hand] = f;                               // exact text, never rounded
+  }
+  if (!toks.length) out.errors.push("No hands found");
+  return out;
+}
+function num(f){ return f===undefined ? 0 : Number(f); }
+function rangeStats(freqs){
+  let c=0, n=0;
+  for (const h in freqs){ const v=num(freqs[h]); if (v>0){ c+=combos(h)*v; n++; } }
+  return {combos:c, pct:c/TOTAL_COMBOS*100, hands:n};
+}
+
+/* Exact decimal helpers (BigInt) for RNG decisions */
+function decScale(s){ const p=String(s).split("."); return p[1]?p[1].length:0; }
+function toBig(s, D){ s=String(s); let [a,b=""]=s.split("."); if(a==="")a="0"; b=(b+"0".repeat(D)).slice(0,D); return BigInt(a+b); }
+
+/* Preflop betting order (8-max, no stack modelling) */
+class St {
+  constructor(){ this.queue=[...POS]; this.active=[...POS]; this.raises=0; this.callers=0; this.limpers=0;
+    this.raisers=[]; this.inCallers=[]; this.actions=[]; this.callersBeforeRaise=[]; this.firstVol={}; }
+  clone(){ const s=new St(); for (const k of Object.keys(this)) s[k]=JSON.parse(JSON.stringify(this[k])); return s; }
+  get key(){ return this.actions.map(a=>a[0]+":"+a[1]).join(" ") || "(root)"; }
+  actor(){ return this.active.length<=1 ? null : (this.queue[0]||null); }
+  legal(){
+    const a=this.actor(); if(!a) return [];
+    if (this.raises===0) return a==="BB" ? ["X","R"] : ["F","C","R","A"];
+    return ["F","C","R","A"];
+  }
+  apply(pos, code){
+    if (this.queue[0]!==pos) throw new Error(`${pos} is not next to act`);
+    const t=code[0];
+    if (t==="X" && !(this.raises===0 && pos==="BB")) throw new Error("check is only possible for BB in an unraised pot");
+    this.queue.shift(); this.actions.push([pos,code]);
+    if (t!=="C"){ const i=this.inCallers.indexOf(pos); if(i>=0) this.inCallers.splice(i,1); }
+    if (t==="F"){ this.active.splice(this.active.indexOf(pos),1); }
+    else if (t==="C"){
+      if (!(pos in this.firstVol)) this.firstVol[pos]=this.actions.length;
+      if (this.raises===0) this.limpers++;
+      else { this.callers++; if(!this.inCallers.includes(pos)) this.inCallers.push(pos); }
+    } else if (t==="R" || t==="A"){
+      if (!(pos in this.firstVol)) this.firstVol[pos]=this.actions.length;
+      this.callersBeforeRaise.push(this.callers);
+      this.raises++; this.callers=0; this.raisers.push(pos);
+      const i=this.active.indexOf(pos);
+      this.queue=[...this.active.slice(i+1), ...this.active.slice(0,i)];
+    }
+    return this;
+  }
+  advanceTo(pos){ while(this.actor() && this.actor()!==pos) this.apply(this.actor(),"F");
+    if (this.actor()!==pos) throw new Error(`${pos} cannot act here`); return this; }
+  static fromKey(key){ const s=new St(); if(!key || key==="(root)") return s;
+    for (const tok of key.split(" ")){ const [p,c]=tok.split(":"); s.apply(p,c); } return s; }
+  participants(){ const a=this.actor();
+    return this.active.filter(p=>p!==a && (p in this.firstVol)).sort((x,y)=>this.firstVol[x]-this.firstVol[y]); }
+}
+
+/* Spot types */
+function spotType(st){
+  const a=st.actor(); if(!a) return "finished";
+  if (st.limpers>0) return "later";
+  if (st.raises===0) return "RFI";
+  if (st.raises===1) return st.callers===0 ? "facing open" : "squeeze spot";
+  if (st.raises===2){
+    const sq = st.callersBeforeRaise[1] > 0;
+    if (a===st.raisers[0]) return sq ? "facing squeeze" : "facing 3-bet";
+    if (st.inCallers.includes(a)) return sq ? "facing squeeze" : "later";
+    return "cold 4-bet";
+  }
+  if (st.raises===3) return (a===st.raisers[1] && st.callers===0) ? "facing 4-bet" : "later";
+  return "later";
+}
+/* Action names in context */
+function actionName(st, code){
+  const t=code[0], size=code.slice(1), a=st.actor();
+  if (t==="F") return "Fold";
+  if (t==="X") return "Check";
+  if (t==="A") return "All-in";
+  if (t==="C") return st.raises===0 ? "Limp" : "Call";
+  const s = size ? " "+size : "";
+  if (st.raises===0) return "Open"+s;
+  if (st.raises===1) return (st.callers>0 ? "Squeeze" : "3-bet")+s;
+  if (st.raises===2) return (a===st.raisers[0] || st.inCallers.includes(a) ? "4-bet" : "Cold 4-bet")+s;
+  if (st.raises===3) return "5-bet"+s;
+  return "Raise"+s;
+}
+function describeHistory(st){
+  const parts=[]; const s=new St();
+  for (const [p,c] of st.actions){ if (c!=="F") parts.push(`${p} ${actionName(s,c)}`); s.apply(p,c); }
+  return parts.length ? parts.join(" · ") : "Unopened";
+}
+function codeFrom(word, size){
+  const w=String(word||"").trim().toLowerCase().replace(/\s+/g,"");
+  const m=/^(fold|f|call|c|limp|check|x|allin|all-in|a|jam|shove|raise|r|open|bet|3bet|3b|4bet|4b|5bet|5b|squeeze|sqz|sq|iso|cold4bet|c4b)([0-9.]*)(bb)?$/.exec(w);
+  if (!m) throw new Error(`unknown action "${word}"`);
+  const k=m[1], n=(m[2]||String(size||"").replace(/bb$/i,"").trim());
+  if (k==="fold"||k==="f") return "F";
+  if (k==="call"||k==="c"||k==="limp") return "C";
+  if (k==="check"||k==="x") return "X";
+  if (["allin","all-in","a","jam","shove"].includes(k)) return "A";
+  return "R"+n;
+}
+function normPos(p){ return POS_ALIAS[String(p||"").toUpperCase().replace(/\s+/g,"")] || null; }
+function parseHistoryText(text){
+  const st=new St();
+  for (let tok of String(text||"").split(/[,;>\/]+|\bthen\b/)){
+    tok=tok.trim(); if(!tok) continue;
+    const m=/^(UTG\+1|UTG1|UTG|U2|U3|EP|MP|LJ|LOJACK|HJ|HIJACK|CO|CUTOFF|BTN|BU|BUTTON|SB|BB)\s*(.*)$/i.exec(tok);
+    if(!m) throw new Error(`cannot read history step "${tok}"`);
+    const p=normPos(m[1]); st.advanceTo(p); st.apply(p, codeFrom(m[2]));
+  }
+  return st;
+}
+
+/* =====================================================================
+   DATA STORE (IndexedDB, localStorage fallback)
+   ===================================================================== */
+let DB = {app:"atlas", version:2, ranges:[], spots:{}, settings:{rngOrder:"aggr", showFreq:true, view:"both", defSizes:{open:"3", tbIP:"12", tbSB:"18", tbBB:"20", fb:"40"}}};
+const Store = {
+  idb:null, mode:"memory",
+  async open(){
+    try{
+      this.idb = await new Promise((res,rej)=>{ const r=indexedDB.open("atlas",1);
+        r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+      this.mode="indexeddb";
+    }catch(e){ try{ localStorage.setItem("atlas_probe","1"); this.mode="localstorage"; }catch(e2){ this.mode="memory"; } }
+  },
+  async load(){
+    try{
+      if (this.mode==="indexeddb"){
+        const v = await new Promise((res,rej)=>{ const t=this.idb.transaction("kv").objectStore("kv").get("db"); t.onsuccess=()=>res(t.result); t.onerror=()=>rej(t.error); });
+        if (v) return v;
+      } else if (this.mode==="localstorage"){ const s=localStorage.getItem("atlas_db"); if(s) return JSON.parse(s); }
+    }catch(e){ console.warn(e); }
+    return null;
+  },
+  async save(db){
+    const copy = JSON.parse(JSON.stringify(db));
+    if (this.mode==="indexeddb"){
+      await new Promise((res,rej)=>{ const t=this.idb.transaction("kv","readwrite"); t.objectStore("kv").put(copy,"db"); t.oncomplete=res; t.onerror=()=>rej(t.error); });
+    } else if (this.mode==="localstorage"){ localStorage.setItem("atlas_db", JSON.stringify(copy)); }
+  }
+};
+let saveTimer=null;
+function persist(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>Store.save(DB).catch(e=>toast("Could not save: "+e.message)),150); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+/* =====================================================================
+   VIEW STATE
+   ===================================================================== */
+function actionOrder(codes){
+  const rank=c=>{ const t=c[0]; if(t==="A") return 1000; if(t==="R") return 100+Number(c.slice(1)||0); if(t==="C") return 3; if(t==="X") return 2; return 1; };
+  const s=[...codes].sort((a,b)=>rank(b)-rank(a));            // aggressive first
+  return DB.settings.rngOrder==="pass" ? s.reverse() : s;
+}
+/* Colour = the action taken. Raises are coloured by level so an opponent's 3-bet (red)
+   and Hero's 4-bet (crimson) stay distinguishable when shown side by side. */
+const RAISE_LEVEL={rfi:1, vslimp:1, vsiso:2, vsopen:2, sqz:2, other:2, vs3b:3, c4b:3, vssqz:3, fsqzf:3, fsqzc:3, fsqz4:4, vs4b:4, vs5b:5};
+const RAISE_COLORS={1:["#f0883e","#c9681f"], 2:["#e5484d","#b8282e"], 3:["#c2337a","#94215b"], 4:["#8e4ec6","#6b34a0"], 5:["#6e56cf","#4f3ca3"]};
+function actionColor(code, codes, sit){
+  const t=code[0];
+  if (t==="F") return "#3b5068"; if (t==="X") return "#2f7f73"; if (t==="C") return "#2f9d5c"; if (t==="A") return "#7a1f2b";
+  const lvl=Math.min(5, RAISE_LEVEL[sit||V.sit]||2), pal=RAISE_COLORS[lvl];
+  const rs=(codes||[code]).filter(c=>c[0]==="R").sort((a,b)=>Number(a.slice(1))-Number(b.slice(1)));
+  return pal[Math.max(0,rs.indexOf(code))%pal.length];     // a second size at the same spot gets a darker shade
+}
+
+/* Opponent's range = their most recent voluntary action in the history */
+/* Hero's incoming range (previous own action), used to recognise reach-weighted imports */
+function roll(){ const b=new Uint32Array(1); crypto.getRandomValues(b); return (b[0]%100)+1; }
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const heroCells=[], oppCells=[];
+function buildGrid(el, store, side){
+  el.innerHTML="";
+  HANDS.forEach((h)=>{
+    const c=document.createElement("div"); c.className="cell"; c.dataset.h=h;
+    c.innerHTML=`<div class="fill"></div><span class="t">${h}</span><span class="f"></span><span class="c">${combos(h)}</span>`;
+    el.appendChild(c); store.push(c);
+  });
+  el.addEventListener("click", e=>{ const c=e.target.closest(".cell"); if(!c) return; V.hand = V.hand===c.dataset.h ? null : c.dataset.h; renderSelection(); renderHand(); });
+}
+
+/* Fold inference: only when the user has confirmed that the imported non-fold
+   actions are ALL the non-fold actions at this decision, and Fold itself is not imported. */
+function sameSet(a,b){ return a.length===b.length && [...a].sort().join("|")===[...b].sort().join("|"); }
+function foldStatus(node){
+  const list=rangesAt(node); const nonFold=list.filter(r=>r.action!=="F").map(r=>r.action);
+  if (list.some(r=>r.action==="F")) return {state:"fold-imported", nonFold};
+  const d=DB.spots[node];
+  if (!d || !d.allNonFold) return {state:nonFold.length?"unconfirmed":"none", nonFold};
+  if (!sameSet(d.allNonFold, nonFold)) return {state:"changed", nonFold, declared:d.allNonFold};
+  return {state:"infer", nonFold};
+}
+function fmtBig(n, D){ // BigInt scaled by 10^D -> exact decimal string
+  if (D===0) return n.toString();
+  let t=n.toString().padStart(D+1,"0"); let out=t.slice(0,-D)+"."+t.slice(-D);
+  return out.replace(/0+$/,"").replace(/\.$/,"");
+}
+function inferFold(nonFoldRanges, reach){
+  const freqs={}, conflicts=[];
+  for (const h of HANDS){
+    if (reach && !(num(reach.freqs[h])>0)) continue;          // hand never reaches this decision
+    const strs=nonFoldRanges.map(r=>r.freqs[h]).filter(f=>f!==undefined);
+    const D=Math.max(0,...strs.map(decScale));
+    const one=10n**BigInt(D); let sum=0n; for (const f of strs) sum+=toBig(f,D);
+    const rest=one-sum; const tol=D>6?10n**BigInt(D-6):0n;
+    if (rest<-tol){ conflicts.push(h); continue; }
+    if (rest>0n) freqs[h]=fmtBig(rest,D);                        // exact remainder
+  }
+  return {freqs, conflicts};
+}
+function setAllNonFold(node, on){
+  if (on) DB.spots[node]={...(DB.spots[node]||{}), allNonFold:rangesAt(node).filter(r=>r.action!=="F").map(r=>r.action), confirmed:new Date().toISOString()};
+  else delete DB.spots[node];
+  persist();
+}
+/* hero range used for comparison: selected action, or all imported actions summed */
+function heroFreqs(hd){
+  if (!hd || !hd.list.length) return null;
+  if (V.heroTab!=="all") return hd.byCode[V.heroTab] ? hd.byCode[V.heroTab].freqs : null;
+  const sum={}; for (const r of hd.list) for (const h in r.freqs) sum[h]=(sum[h]||0)+num(r.freqs[h]);
+  for (const h in sum) sum[h]=String(Math.min(1,sum[h]));
+  return sum;
+}
+function renderAll(){ renderTop(); renderTabs(); renderGrids(); renderSelection(); renderCompare(); addBoardBtn(); renderHand(); renderBanner(); renderSpotRanges(); if ($("drawerBoard").classList.contains("open")) renderBoard(); }
+
+/* =====================================================================
+   BOARD ANALYSIS: weighted combos per hand category, with card removal
+   ===================================================================== */
+const SUITS="shdc", SUIT_SYM={s:"\u2660",h:"\u2665",d:"\u2666",c:"\u2663"};
+const RV=r=>14-RANKS.indexOf(r);                 // A=14 ... 2=2
+const BCATS=[["sf","Straight flush"],["quads","Quads"],["fh","Full house"],["flush","Flush"],["straight","Straight"],["set","Set"],["trips","Trips"],
+  ["twopair","Two pair"],["overpair","Overpair"],["toppair","Top pair"],["second","Second pair"],["weak","Weak pair / underpair"],["ahigh","Ace high"],["nothing","No made hand"]];
+const BDRAWS=[["fd","Flush draw"],["oesd","Open-ender / double gutshot"],["gut","Gutshot"],["combo","Combo draw (flush + straight draw)"]];
+function cardsOf(h){                                // specific combos of a hand class, e.g. AKs -> AsKs AhKh ...
+  const a=h[0], b=h[1], out=[];
+  if (h.length===2){ for (let i=0;i<4;i++) for (let j=i+1;j<4;j++) out.push([a+SUITS[i], b+SUITS[j]]); }
+  else if (h[2]==="s"){ for (const x of SUITS) out.push([a+x, b+x]); }
+  else { for (const x of SUITS) for (const y of SUITS) if (x!==y) out.push([a+x, b+y]); }
+  return out;
+}
+function parseBoard(t){
+  const m=String(t||"").replace(/10/g,"T").match(/[AKQJT2-9][shdc]/gi)||[];
+  return m.map(c=>c[0].toUpperCase()+c[1].toLowerCase());
+}
+function straightHigh(vals){                        // vals: Set of rank values -> highest straight top or 0
+  const v=new Set(vals); if (v.has(14)) v.add(1);
+  for (let hi=14; hi>=5; hi--){ let ok=true; for (let k=0;k<5;k++) if (!v.has(hi-k)){ ok=false; break; } if (ok) return hi; }
+  return 0;
+}
+function classify(hole, board){
+  const all=hole.concat(board);
+  const cnt={}, bcnt={}, bySuit={};
+  for (const c of all){ const v=RV(c[0]); cnt[v]=(cnt[v]||0)+1; (bySuit[c[1]]=bySuit[c[1]]||[]).push(v); }
+  for (const c of board){ const v=RV(c[0]); bcnt[v]=(bcnt[v]||0)+1; }
+  const counts=Object.values(cnt).sort((a,b)=>b-a);
+  let made=null;
+  const fl=Object.values(bySuit).find(x=>x.length>=5);
+  if (fl && straightHigh(fl)) made="sf";
+  else if (counts[0]===4) made="quads";
+  else if (counts[0]===3 && counts[1]>=2) made="fh";
+  else if (fl) made="flush";
+  else if (straightHigh(Object.keys(cnt).map(Number))) made="straight";
+  if (!made){
+    const h1=RV(hole[0][0]), h2=RV(hole[1][0]), pp=h1===h2;
+    const br=[...new Set(board.map(c=>RV(c[0])))].sort((a,b)=>b-a);
+    if (pp && bcnt[h1]>=1) made="set";
+    else if (!pp && ((bcnt[h1]||0)>=2 || (bcnt[h2]||0)>=2)) made="trips";
+    else if (!pp && bcnt[h1] && bcnt[h2]) made="twopair";
+    else if (pp) made = h1>br[0] ? "overpair" : (br.length>1 && h1>br[1]) ? "second" : "weak";
+    else { const m=[h1,h2].filter(v=>bcnt[v]).sort((a,b)=>b-a)[0];
+      if (m) made = m===br[0] ? "toppair" : m===br[1] ? "second" : "weak";
+      else made = (h1===14||h2===14) ? "ahigh" : "nothing"; }
+  }
+  // draws (flop and turn only, and only for hands below a straight)
+  const draws=[];
+  if (board.length<5 && !["sf","quads","fh","flush","straight"].includes(made)){
+    for (const [su,vals] of Object.entries(bySuit)) if (vals.length===4 && hole.some(c=>c[1]===su)){ draws.push("fd"); break; }
+    const have=new Set(Object.keys(cnt).map(Number)), bv=new Set(board.map(c=>RV(c[0])));
+    let outs=0;
+    for (let v=2; v<=14; v++){ if (have.has(v)) continue;
+      const w=new Set(have); w.add(v); const hi=straightHigh(w); if (!hi) continue;
+      const bw=new Set(bv); bw.add(v); if (straightHigh(bw)===hi) continue;          // board alone would make it
+      outs++; }
+    if (outs>=2) draws.push("oesd"); else if (outs===1) draws.push("gut");
+    if (draws.includes("fd") && (draws.includes("oesd")||draws.includes("gut"))) draws.push("combo");
+  }
+  return {made, draws};
+}
+function boardBreakdown(freqs, board){
+  const used=new Set(board), res={total:0, before:0, made:{}, draws:{}};
+  for (const h of HANDS){ const f=num(freqs[h]); if (!(f>0)) continue;
+    res.before+=combos(h)*f;
+    for (const hole of cardsOf(h)){ if (used.has(hole[0])||used.has(hole[1])) continue;
+      const c=classify(hole, board); res.total+=f;
+      res.made[c.made]=(res.made[c.made]||0)+f;
+      for (const d of c.draws) res.draws[d]=(res.draws[d]||0)+f; } }
+  return res;
+}
+function addBoardBtn(){
+  const el=$("compare"); if (!el || el.querySelector("#btnBoard")) return;
+  const b=document.createElement("button"); b.id="btnBoard"; b.className="small"; b.style.cssText="float:right;margin-left:8px";
+  b.innerHTML=V.board&&V.board.length?`Board ${V.board.map(cardHTML).join("")}`:"Board &#x2660;&#x2665;";
+  b.onclick=()=>openDrawer("drawerBoard"); el.insertBefore(b, el.firstChild);
+}
+function cardHTML(c){ return `<span class="s-${c[1]}">${c[0]}${SUIT_SYM[c[1]]}</span>`; }
+function setBoard(cards){
+  const out=[]; for (const c of cards){ if (!out.includes(c) && out.length<5) out.push(c); }
+  V.board=out; renderBoard(); renderCompare(); addBoardBtn();
+}
+function renderBoard(){
+  const B=V.board||[];
+  $("boardSlots").innerHTML=[0,1,2,3,4].map(i=>`<span class="bslot">${B[i]?cardHTML(B[i]):""}</span>`).join("");
+  const pk=$("cardPick"); pk.innerHTML="";
+  for (const su of SUITS) for (const r of RANKS){ const c=r+su; const b=document.createElement("button");
+    b.innerHTML=`<span class="s-${su}">${r}${SUIT_SYM[su]}</span>`; b.className=B.includes(c)?"on":(B.length>=5?"used":"");
+    b.onclick=()=>setBoard(B.includes(c)?B.filter(x=>x!==c):B.concat([c])); pk.appendChild(b); }
+  const el=$("boardResult");
+  if (B.length<3){ el.innerHTML=`<span class="muted">Choose 3 to 5 board cards (tap above, or type e.g. Ah Kd 7c).</span>`; return; }
+  const hd=heroData(), hf=heroFreqs(hd), oi=oppInfo(), of=oi&&oi.r?oi.r.freqs:null;
+  const cols=[];
+  if (hf) cols.push({name:`Hero ${V.pos} · ${V.heroTab==="all"?"all actions":actName(V.sit,V.heroTab)}`, r:boardBreakdown(hf,B)});
+  if (of) cols.push({name:`${V.opp} · ${oi.name}`, r:boardBreakdown(of,B)});
+  if (!cols.length){ el.innerHTML=`<span class="muted">Load a spot with an imported range first.</span>`; return; }
+  const fmt=(r,k,src)=>{ const v=(src[k]||0), pc=r.total?v/r.total*100:0;
+    return `<td>${v?fmtC(v):"<span class='muted'>0</span>"}</td><td>${v?pc.toFixed(1)+"%":""}${v?`<span class="bbar" style="width:${Math.max(2,pc*0.6).toFixed(0)}px;background:var(--accent)"></span>`:""}</td>`; };
+  let h=`<table class="btab"><tr><th></th>${cols.map(c=>`<th colspan="2">${esc(c.name)}</th>`).join("")}</tr>
+    <tr><th>Category</th>${cols.map(()=>`<th>Combos</th><th>% of range</th>`).join("")}</tr>`;
+  for (const [k,l] of BCATS){ if (!cols.some(c=>c.r.made[k])) continue; h+=`<tr><td>${l}</td>${cols.map(c=>fmt(c.r,k,c.r.made)).join("")}</tr>`; }
+  h+=`<tr class="tot"><td>Total on this board</td>${cols.map(c=>`<td>${fmtC(c.r.total)}</td><td>100%</td>`).join("")}</tr>`;
+  if (B.length<5){ h+=`<tr class="sec"><td colspan="${1+2*cols.length}">Draws (can overlap with the categories above)</td></tr>`;
+    for (const [k,l] of BDRAWS){ h+=`<tr><td>${l}</td>${cols.map(c=>fmt(c.r,k,c.r.draws)).join("")}</tr>`; } }
+  h+=`</table><div class="muted" style="font-size:11px;margin-top:8px">Weighted combos use your exact imported frequencies, after removing combos that contain a board card (card removal from the board only). Before card removal: ${cols.map(c=>esc(c.name.split(" · ")[0])+" "+fmtC(c.r.before)).join(", ")} combos.</div>`;
+  el.innerHTML=h;
+}
+
+/* weighted combos for one action: 12 x 0.499477592 -> "6.0"; whole numbers stay whole */
+function fmtW(c){ return Math.abs(c-Math.round(c))<1e-9 ? String(Math.round(c)) : c.toFixed(1); }
+function paintCell(cell, segs, freqText, weighted){
+  const fill=cell.firstChild; let tot=0;
+  fill.innerHTML=segs.map(s=>{ tot+=s.v; return `<div class="seg" style="width:${(s.v*100).toFixed(3)}%;background:${s.color}"></div>`; }).join("");
+  fill.style.height="100%";
+  if (segs.length===1){ fill.style.height=(segs[0].v*100).toFixed(3)+"%"; fill.firstChild && (fill.firstChild.style.width="100%"); }
+  cell.classList.toggle("dim", tot===0);
+  cell.querySelector(".f").textContent = DB.settings.showFreq ? (freqText||"") : "";
+  // bottom-right: weighted combos for the shown action when the hand is in it, otherwise the raw count (dim)
+  const k=cell.querySelector(".c"), h=cell.dataset.h;
+  if (weighted!=null && weighted>0){ k.textContent=fmtW(weighted); k.classList.add("w"); }
+  else { k.textContent=combos(h); k.classList.remove("w"); }
+}
+function shortPct(v){ if (v<=0||v>=1) return ""; const p=v*100; return p>=10 ? p.toFixed(0) : p.toFixed(1); }
+function renderGrids(){
+  const hd=heroData(); const oi=oppInfo();
+  // hero
+  const ho=$("heroGrid").querySelector(".overlay"); if(ho) ho.remove();
+  heroCells.forEach(c=>{
+    const h=c.dataset.h;
+    if (!hd || !hd.list.length){ paintCell(c,[],""); return; }
+    if (V.heroTab==="all"){
+      const segs=hd.codes.map(code=>({v:num(hd.byCode[code].freqs[h]), color:actionColor(code,hd.codes)})).filter(s=>s.v>0);
+      paintCell(c, segs, "");
+    } else {
+      const r=hd.byCode[V.heroTab]; const v=r?num(r.freqs[h]):0;
+      paintCell(c, v>0?[{v, color:actionColor(V.heroTab,hd.codes)}]:[], shortPct(v), combos(h)*v);
+    }
+  });
+  const hh=$("heroHead");
+  if (!V.key){ hh.innerHTML="<b>Hero</b>"; overlay("heroGrid",V.need||"Choose your position and the action you face."); }
+  else if (!hd.list.length){ hh.innerHTML=`<b>Hero ${V.pos}</b>`; overlayImport("heroGrid", `No ranges imported for ${V.pos} at this spot.`, {fmt:V.fmt,pos:V.pos,sit:V.sit,vs:[...V.vs],size:V.size}); }
+  else if (V.heroTab!=="all" && !hd.byCode[V.heroTab]){ hh.innerHTML=`<b>Hero ${V.pos} · ${actName(V.sit,V.heroTab)}</b>`;
+    overlayImport("heroGrid", `${V.pos}'s ${actName(V.sit,V.heroTab).trim()} range is not imported at this spot.`, {fmt:V.fmt,pos:V.pos,sit:V.sit,vs:[...V.vs],size:V.size,action:V.heroTab}); }
+  else { const f=heroFreqs(hd), s=rangeStats(f||{});
+    hh.innerHTML=`<b>Hero ${V.pos} · ${V.heroTab==="all"?(hd.inferred?"all actions":"all imported actions"):actName(V.sit,V.heroTab)+(hd.byCode[V.heroTab].inferred?" (inferred)":"")}</b><span>${s.pct.toFixed(2)}% · ${fmtC(s.combos)} combos</span>`; }
+  // opponent
+  const oo=$("oppGrid").querySelector(".overlay"); if(oo) oo.remove();
+  const of = oi && oi.r ? oi.r.freqs : null;
+  oppCells.forEach(c=>{ const v=of?num(of[c.dataset.h]):0; paintCell(c, v>0?[{v,color:actionColor(oi.r.action,[oi.r.action],oi.r.sit)}]:[], of?shortPct(v):"", combos(c.dataset.h)*v); });
+  const oh=$("oppHead");
+  if (!V.key){ oh.innerHTML="<b>Opponent</b>"; }
+  else if (!V.opp){ oh.innerHTML="<b>Opponent</b>"; overlay("oppGrid", V.sit==="rfi"?"Unopened pot - no opponent range.":"Choose the villain position above."); }
+  else if (oi && oi.none){ oh.innerHTML=`<b>Opponent ${V.opp}</b>`; overlay("oppGrid", `No earlier range is linked for ${V.opp} in this situation.`); }
+  else if (oi && oi.ambiguous){ oh.innerHTML=`<b>Opponent ${V.opp}</b>`; overlay("oppGrid", `${V.opp} has ${oi.cands.length} matching ranges (${oi.label}).<br>Choose one with the "Range" menu above.`); }
+  else if (!oi || !oi.r){ oh.innerHTML=`<b>Opponent ${V.opp}</b>`;
+    overlayImport("oppGrid", `${V.opp}'s range (${oi?oi.label:""}) is not imported.`, oi?oi.prefill:null); }
+  else { const s=rangeStats(of); oh.innerHTML=`<b><span class="swatch" style="background:${actionColor(oi.r.action,[oi.r.action],oi.r.sit)}"></span>Opponent ${V.opp} · ${oi.name}</b><span>${s.pct.toFixed(2)}% · ${fmtC(s.combos)} combos</span>`; }
+  if (oi && oi.r) editBtn(oh, oi.r);
+  if (hd && V.heroTab!=="all" && hd.byCode[V.heroTab] && (DB.settings.view||"both")!=="overlap") editBtn(hh, hd.byCode[V.heroTab]);
+  renderOverlap();
+}
+/* Overlap view: one grid, per hand class split into hero-only / shared / villain-only weighted combos.
+   Shared = combos x the smaller of the two frequencies (class level, same rule as the comparison panel). */
+const OV_COL={hero:"#3d8bfd", shared:"#e3b341", opp:"#e5484d"};
+function overlapParts(h, hf, of){ const a=num(hf[h]), b=num(of[h]), m=Math.min(a,b), c=combos(h);
+  return {a,b,shared:m, heroOnly:a-m, oppOnly:b-m, sharedC:c*m, heroC:c*(a-m), oppC:c*(b-m)}; }
+function renderOverlap(){
+  if ((DB.settings.view||"both")!=="overlap") return;
+  const hd=heroData(), hf=heroFreqs(hd), oi=oppInfo(), of=oi&&oi.r?oi.r.freqs:null, hh=$("heroHead");
+  const ov=$("heroGrid").querySelector(".overlay"); if (ov) ov.remove();
+  if (!V.key){ hh.innerHTML="<b>Overlap</b>"; overlay("heroGrid",V.need||"Choose your position and the action you face."); heroCells.forEach(c=>paintCell(c,[],"")); return; }
+  if (!hf || !of){ heroCells.forEach(c=>paintCell(c,[],"")); hh.innerHTML="<b>Overlap</b>";
+    if (!hf) overlayImport("heroGrid", `Overlap needs ${V.pos}'s range - not imported yet.`, {fmt:V.fmt,pos:V.pos,sit:V.sit,vs:[...V.vs],size:V.size,action:V.heroTab==="all"?undefined:V.heroTab});
+    else if (oi && oi.prefill && !oi.ambiguous) overlayImport("heroGrid", `Overlap needs ${V.opp}'s range (${oi.label}) - not imported yet.`, oi.prefill);
+    else overlay("heroGrid", V.opp ? `Choose which ${V.opp} range to compare (buttons above).` : "Choose the villain position above.");
+    return; }
+  let T={hero:0,shared:0,opp:0};
+  heroCells.forEach(c=>{ const h=c.dataset.h, p=overlapParts(h,hf,of);
+    T.hero+=p.heroC; T.shared+=p.sharedC; T.opp+=p.oppC;
+    const segs=[{v:p.heroOnly,color:OV_COL.hero},{v:p.shared,color:OV_COL.shared},{v:p.oppOnly,color:OV_COL.opp}].filter(x=>x.v>0);
+    if (segs.length===1) segs.push({v:0,color:"transparent"});          // keep side-by-side bars, full height
+    paintCell(c, segs, "", p.sharedC); });
+  const sw=col=>`<span class="swatch" style="background:${col}"></span>`;
+  hh.innerHTML=`<b>${V.pos} ${V.heroTab==="all"?"all":actName(V.sit,V.heroTab)} vs ${V.opp} ${oi.name}</b><span>${sw(OV_COL.hero)}hero only ${fmtC(T.hero)} &nbsp;${sw(OV_COL.shared)}shared ${fmtC(T.shared)} &nbsp;${sw(OV_COL.opp)}villain only ${fmtC(T.opp)}</span>`;
+}
+function overlay(gridId, html){ const d=document.createElement("div"); d.className="overlay"; d.innerHTML=html; $(gridId).appendChild(d); }
+function fmtC(c){ return (Math.round(c*100)/100).toLocaleString(undefined,{maximumFractionDigits:2}); }
+function renderSelection(){
+  for (const arr of [heroCells, oppCells]) arr.forEach(c=>c.classList.toggle("sel", c.dataset.h===V.hand));
+}
+
+function renderView(){
+  const v=DB.settings.view||"both";
+  document.querySelectorAll("#viewBtns button").forEach(b=>b.classList.toggle("on", b.dataset.v===v));
+  $("heroGrid").parentElement.style.display = v==="opp"?"none":"";  $("heroTabs").style.visibility = v==="opp"?"hidden":"";
+  $("oppGrid").parentElement.style.display  = (v==="hero"||v==="overlap")?"none":"";
+}
+function renderCompare(){
+  const el=$("compare"); renderView();
+  const hd=heroData(), hf=heroFreqs(hd), oi=oppInfo(), of=oi&&oi.r?oi.r.freqs:null;
+  const one=DB.settings.view==="hero"?hf:DB.settings.view==="opp"?of:null;
+  if (DB.settings.view==="hero" || DB.settings.view==="opp"){ const st=one?rangeStats(one):null;
+    el.innerHTML = st ? `<div class="kv"><span class="h"></span><span class="h">Range</span><span class="h">Weighted combos</span><span class="h">Hand classes</span>
+      <span>${DB.settings.view==="hero"?"Hero "+V.pos:"Villain "+V.opp}</span><span>${st.pct.toFixed(2)}%</span><span>${fmtC(st.combos)}</span><span>${st.hands}</span></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">Switch to Both to compare the two ranges.</div>` : `<div class="muted">No range loaded.</div>`; return; }
+  if (!hf || !of){ el.innerHTML=`<div class="muted">Comparison appears when both a hero range and an opponent range are loaded.</div>`; return; }
+  const H=rangeStats(hf), O=rangeStats(of);
+  const heroOnly=[], oppOnly=[], shared=[]; let strict=0, weighted=0;
+  for (const h of HANDS){ const a=num(hf[h]), b=num(of[h]);
+    if (a>0&&b>0){ shared.push(h); strict+=combos(h); weighted+=combos(h)*Math.min(a,b); }
+    else if (a>0) heroOnly.push(h); else if (b>0) oppOnly.push(h); }
+  const cc=l=>fmtC(l.reduce((s,h)=>s+combos(h),0));
+  el.innerHTML=`
+   <div class="kv">
+     <span class="h"></span><span class="h">Range</span><span class="h">Weighted combos</span><span class="h">Hand classes</span>
+     <span>Hero ${V.pos}</span><span>${H.pct.toFixed(2)}%</span><span>${fmtC(H.combos)}</span><span>${H.hands}</span>
+     <span>Opp ${V.opp}</span><span>${O.pct.toFixed(2)}%</span><span>${fmtC(O.combos)}</span><span>${O.hands}</span>
+     <span>Strict overlap</span><span>${shared.length} classes</span><span>${fmtC(strict)}</span><span class="muted">all combos of shared classes</span>
+     <span>Weighted overlap</span><span>${H.combos?(weighted/H.combos*100).toFixed(1):0}% of hero</span><span>${fmtC(weighted)}</span><span>${O.combos?(weighted/O.combos*100).toFixed(1):0}% of opp</span>
+     <span><span class="swatch" style="background:${OV_COL.hero}"></span>Hero unique</span><span>${H.combos?((H.combos-weighted)/H.combos*100).toFixed(1):0}% of hero</span><span>${fmtC(H.combos-weighted)}</span><span class="muted">weighted, not shared</span>
+     <span><span class="swatch" style="background:${OV_COL.opp}"></span>Opp unique</span><span>${O.combos?((O.combos-weighted)/O.combos*100).toFixed(1):0}% of opp</span><span>${fmtC(O.combos-weighted)}</span><span class="muted">weighted, not shared</span>
+   </div>
+   <div style="margin-top:6px;font-size:12px"><b>Shared</b> (${shared.length}, ${cc(shared)} combos)<div class="chips">${shared.map(h=>`<span class="chip">${h}</span>`).join("")}</div></div>
+   <div style="margin-top:4px;font-size:12px"><b>Hero only</b> (${heroOnly.length})<div class="chips">${heroOnly.map(h=>`<span class="chip">${h}</span>`).join("")}</div></div>
+   <div style="margin-top:4px;font-size:12px"><b>Opponent only</b> (${oppOnly.length})<div class="chips">${oppOnly.map(h=>`<span class="chip">${h}</span>`).join("")}</div></div>
+   <div class="muted" style="font-size:11px;margin-top:6px">Hand-class level: "shared" means both ranges contain some of that class (e.g. AKs). It does not show which suit combos either player holds, and ignores card removal. Weighted overlap = sum of combos × the smaller of the two frequencies.</div>`;
+}
+
+/* RNG decision for one hand at the hero's decision */
+function rngDecision(hd, hand){
+  const items=hd.codes.map(c=>({code:c, f:hd.byCode[c].freqs[hand]})).filter(x=>x.f!==undefined && Number(x.f)>0);
+  if (!items.length) return {status:"none"};
+  const D=Math.max(...items.map(x=>decScale(x.f)), 0);
+  const total=items.reduce((s,x)=>s+toBig(x.f,D),0n);
+  const one=10n**BigInt(D), tol=(10n**BigInt(Math.max(0,D-6)));          // 0.000001 tolerance for rounding noise
+  let denom=null, basis="";
+  const absd=(x)=> x<0n?-x:x;
+  if (absd(total-one)<=tol){ denom=total; basis=hd.inferred?"fold = 100% minus imported actions":"frequencies sum to 100%"; }
+  else {
+    const reach=heroReach();
+    if (reach && reach.freqs[hand]!==undefined){
+      const Dr=Math.max(D,decScale(reach.freqs[hand])); const tr=toBig(reach.freqs[hand],Dr); const tt=total*10n**BigInt(Dr-D);
+      if (absd(tt-tr)<=10n**BigInt(Math.max(0,Dr-6))){ denom=total; basis="reach-weighted import, scaled by hero's earlier range"; }
+    }
+  }
+  const r=BigInt(V.rng);
+  if (denom===null){
+    // incomplete: decide only if the RNG falls inside the imported part
+    let cum=0n;
+    for (const x of items){ cum+=toBig(x.f,D); if (r*one<=cum*100n) return {status:"partial", code:x.code, covered:Number(total)/Number(one)}; }
+    return {status:"unknown", covered:Number(total)/Number(one)};
+  }
+  let cum=0n;
+  for (const x of items){ cum+=toBig(x.f,D); if (r*denom<=cum*100n) return {status:"ok", code:x.code, basis}; }
+  return {status:"ok", code:items[items.length-1].code, basis};
+}
+
+function renderHand(){
+  const el=$("hand");
+  if (!V.hand || !V.key){ el.innerHTML='<span class="muted">Tap a hand on either grid to compare it and see the RNG action.</span>'; return; }
+  const h=V.hand, hd=heroData(), oi=oppInfo();
+  let html=`<div style="display:flex;justify-content:space-between"><b style="font-size:16px">${h}</b><span class="muted">${combos(h)} combos</span></div>`;
+  if (hd.list.length){
+    html+=`<div style="font-size:13px;margin-top:2px"><span class="muted">Hero ${V.pos}:</span> `+
+      hd.codes.map(c=>`<span><span class="swatch" style="background:${actionColor(c,hd.codes)}"></span>${actName(V.sit,c)}${hd.byCode[c].inferred?" <span class='muted'>(inferred)</span>":""} <b>${hd.byCode[c].freqs[h]??"0"}</b> <span class="muted">(${fmtC(combos(h)*num(hd.byCode[c].freqs[h]))} combos)</span></span>`).join(" &nbsp; ")+`</div>`;
+    const d=rngDecision(hd,h);
+    let msg;
+    if (d.status==="none") msg=`<span class="muted">${h} is not in any imported hero action here.</span>`;
+    else if (d.status==="ok") msg=`RNG ${V.rng} &rarr; <b style="font-size:15px">${actName(V.sit,d.code)}</b> <span class="muted">(${d.basis})</span>`;
+    else if (d.status==="partial") msg=`RNG ${V.rng} &rarr; <b>${actName(V.sit,d.code)}</b> <span class="warn">but imports cover only ${(d.covered*100).toFixed(4)}% of ${h} - strategy incomplete</span>`;
+    else msg=`RNG ${V.rng} &rarr; <span class="warn">not determined: imported actions cover only ${(d.covered*100).toFixed(4)}% of ${h}. Import the missing action(s).</span>`;
+    html+=`<div style="margin-top:4px">${msg}</div>`;
+  }
+  if (oi && oi.r) html+=`<div style="font-size:13px;margin-top:4px"><span class="muted">Opp ${V.opp}:</span> <span class="swatch" style="background:${actionColor(oi.r.action,[oi.r.action],oi.r.sit)}"></span>${oi.name} <b>${oi.r.freqs[h]??"0"}</b> <span class="muted">(${fmtC(combos(h)*num(oi.r.freqs[h]))} combos)</span></div>`;
+  const hfH=heroFreqs(hd);
+  if (oi && oi.r && hfH){ const p=overlapParts(h,hfH,oi.r.freqs);
+    html+=`<div style="font-size:13px;margin-top:4px"><span class="muted">Overlap:</span> <span class="swatch" style="background:${OV_COL.hero}"></span>hero only ${fmtC(p.heroC)} · <span class="swatch" style="background:${OV_COL.shared}"></span>shared ${fmtC(p.sharedC)} · <span class="swatch" style="background:${OV_COL.opp}"></span>villain only ${fmtC(p.oppC)} combos</div>`; }
+  el.innerHTML=html;
+}
+
+function renderBanner(){
+  const b=$("banner"); const hd=heroData();
+  if (!V.key || !hd.list.length){ b.style.display="none"; document.documentElement.style.setProperty("--banner","0px"); return; }
+  // completeness check across all hands
+  let complete=0, incomplete=0, over=0;
+  for (const h of HANDS){ let s=0, any=false; for (const r of hd.list){ const v=num(r.freqs[h]); if(v>0){any=true; s+=v;} }
+    if (!any) continue; if (s>1+1e-6) over++; else if (Math.abs(s-1)<=1e-6) complete++; else incomplete++; }
+  let msg="", btn=null;
+  const fs=hd.fold, n=hd.list.filter(r=>!r.inferred).length;
+  if (hd.conflicts.length) msg=`Imported actions add up to more than 100% for ${hd.conflicts.length} hand(s) (${hd.conflicts.slice(0,5).join(", ")}) - fold cannot be inferred for them.`;
+  else if (over) msg=`Imported actions add up to more than 100% for ${over} hand(s) - check for a duplicate or wrong spot.`;
+  else if (fs.state==="changed"){ msg=`Strategy incomplete: the actions here changed since you confirmed the list (${fs.declared.map(c=>actName(V.sit,c)).join(", ")}). Fold is not inferred until you confirm again.`;
+    btn=["Confirm current actions are all non-fold actions", ()=>{ setAllNonFold(V.key,true); renderAll(); }]; }
+  else if (incomplete && fs.state==="unconfirmed"){ msg=`Strategy incomplete: ${n} imported action(s) do not cover every hand, and fold is not imported. Missing frequencies are not assumed.`;
+    btn=["These are all the non-fold actions - infer fold", ()=>{ setAllNonFold(V.key,true); renderAll(); }]; }
+  else if (hd.reachMissing && !incomplete) msg=`Fold is inferred for every hand not in the imported actions, because ${V.pos}'s earlier range (${qLabel(hd.reachMissing.q)}) is ${hd.reachMissing.n?"imported more than once":"not imported"}. Import it to limit fold to hands that reach this spot.`;
+  else if (incomplete) msg=`Strategy incomplete: the ${n} imported action(s) do not cover every hand (${incomplete} hand class(es) below 100%). Missing frequencies are not assumed.`;
+  b.style.display=msg?"flex":"none"; b.style.alignItems="center"; b.style.gap="10px";
+  b.innerHTML=""; document.documentElement.style.setProperty("--banner","0px"); if (!msg) return;
+  const sp=document.createElement("span"); sp.style.flex="1"; sp.textContent=msg; b.appendChild(sp);
+  if (btn){ const x=document.createElement("button"); x.className="small"; x.textContent=btn[0]; x.onclick=btn[1]; b.appendChild(x); }
+  document.documentElement.style.setProperty("--banner",(b.offsetHeight+8)+"px");
+}
+
+/* =====================================================================
+   SPOTS DRAWER + SEARCH
+   ===================================================================== */
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* Shared action-history builder */
+/* =====================================================================
+   IMPORT
+   ===================================================================== */
+function previewImport(){
+  const t=$("impText").value; const el=$("impPreview");
+  if (!t.trim()){ el.innerHTML="Waiting for text."; return null; }
+  const p=parseRange(t); const s=rangeStats(p.freqs);
+  let html=`<span class="${p.errors.length?"bad":"good"}">${Object.keys(p.freqs).length} hand classes · ${fmtC(s.combos)} weighted combos · ${s.pct.toFixed(4)}% of 1326</span>`;
+  const maxD=Math.max(0,...Object.values(p.freqs).map(decScale));
+  html+=` <span class="muted">· up to ${maxD} decimals kept exactly</span>`;
+  if (p.errors.length) html+=`<div class="bad">${p.errors.slice(0,6).map(esc).join("<br>")}${p.errors.length>6?"<br>…":""}</div>`;
+  if (p.warnings.length) html+=`<div class="warn">${p.warnings.slice(0,4).map(esc).join("<br>")}</div>`;
+  el.innerHTML=html; return p;
+}
+function shiftLeft2(s){ // exact "37.25" -> "0.3725" (percent string to fraction string)
+  s=String(s); let [a,b=""]=s.split("."); a=a.replace(/^0+/,"")||"0"; a=a.padStart(3,"0");
+  const out=(a.slice(0,-2).replace(/^0+(?=\d)/,"")||"0")+"."+a.slice(-2)+b; return out.replace(/\.?0+$/,"")||"0"; }
+
+/* =====================================================================
+   DATA DRAWER
+   ===================================================================== */
+function backupBlob(){ return new Blob([JSON.stringify({...DB, exported:new Date().toISOString()},null,1)],{type:"application/json"}); }
+function backupName(){ return `atlas_backup_${new Date().toISOString().slice(0,10)}.json`; }
+function exportBackup(){ const a=document.createElement("a"); a.href=URL.createObjectURL(backupBlob()); a.download=backupName(); document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000); }
+async function shareBackup(){
+  const file=new File([backupBlob()], backupName(), {type:"application/json"});
+  if (navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:"Atlas backup"}); }catch(e){} }
+  else exportBackup();
+}
+function renderSpotRanges(){
+  const el=$("spotRanges"); if(!el) return;
+  if (!V.key){ el.textContent="No spot loaded."; return; }
+  const list=rangesAt(V.key);
+  if (!list.length){ el.textContent="No ranges imported at this spot."; return; }
+  el.innerHTML="";
+  const fs=foldStatus(V.key);
+  if (fs.state!=="fold-imported" && fs.state!=="none"){
+    const d=document.createElement("div"); d.className="row"; d.style.marginBottom="8px";
+    const on=fs.state==="infer";
+    d.innerHTML=`<span style="flex:1">Fold: ${on?"<b>inferred</b> as 100% minus imported actions":fs.state==="changed"?"<span class='warn'>not inferred - actions changed since confirmed</span>":"not imported, not inferred"}</span>`;
+    const b=document.createElement("button"); b.className="small"; b.textContent=on?"Stop inferring fold":"All non-fold actions imported - infer fold";
+    b.onclick=()=>{ setAllNonFold(V.key,!on); renderAll(); renderData(); }; d.appendChild(b); el.appendChild(d);
+  }
+  for (const r of list){ const d=document.createElement("div"); d.className="row"; d.style.marginBottom="6px";
+    const s=rangeStats(r.freqs);
+    d.innerHTML=`<span style="flex:1">${r.pos} ${actName(V.sit,r.action)} <span class="muted">· ${s.pct.toFixed(2)}% · ${r.source}${r.note?" · "+esc(r.note):""}</span></span>`;
+    const e=document.createElement("button"); e.className="small"; e.textContent="Edit"; e.onclick=()=>editRange(r); d.appendChild(e);
+    const b=document.createElement("button"); b.className="small"; b.textContent="Delete";
+    b.onclick=()=>confirmBox(`Delete ${r.pos} ${actName(V.sit,r.action)}?`,()=>{ DB.ranges=DB.ranges.filter(x=>x!==r); persist(); refresh(); renderData(); });
+    d.appendChild(b); el.appendChild(d); }
+}
+async function renderData(){
+  renderDefSizes();
+  const spots=new Set(DB.ranges.map(r=>r.key)).size;
+  $("dataStats").textContent=`${DB.ranges.length} range(s) across ${spots} spot(s).`;
+  $("rngAggr").className="small"+(DB.settings.rngOrder!=="pass"?" on":""); $("rngPass").className="small"+(DB.settings.rngOrder==="pass"?" on":"");
+  $("optFreq").checked=!!DB.settings.showFreq;
+  let info=`Saved in: ${Store.mode==="indexeddb"?"this device's app storage (IndexedDB)":Store.mode==="localstorage"?"browser localStorage":"memory only - NOT saved"}.`;
+  try{ if (navigator.storage&&navigator.storage.persisted) info+=` Protected from automatic clearing: ${(await navigator.storage.persisted())?"yes":"not granted"}.`;
+       if (navigator.storage&&navigator.storage.estimate){ const e=await navigator.storage.estimate(); info+=` Using ${(e.usage/1024).toFixed(0)} KB.`; } }catch(e){}
+  info+= window.matchMedia("(display-mode: standalone)").matches||navigator.standalone ? " Running as Home Screen app." : " Running in a browser tab.";
+  $("storageInfo").textContent=info;
+  renderSpotRanges();
+}
+
+/* =====================================================================
+   UI plumbing
+   ===================================================================== */
+function closeDrawers(){ document.querySelectorAll(".drawer").forEach(d=>d.classList.remove("open")); $("scrim").classList.remove("show"); }
+function showModal(html){ $("modalBox").innerHTML=html; $("modal").classList.add("show"); }
+function hideModal(){ $("modal").classList.remove("show"); }
+function confirmBox(msg, yes){ showModal(`<p>${esc(msg)}</p><div class="row"><button class="primary" id="cYes">Yes</button><button id="cNo">Cancel</button></div>`);
+  $("cYes").onclick=()=>{ hideModal(); yes(); }; $("cNo").onclick=hideModal; }
+let toastT; function toast(m){ const t=$("toast"); t.textContent=m; t.style.display="block"; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display="none",2600); }
+
+/* =====================================================================
+   SIMPLE SPOT MODEL  (format | hero position | situation | villain(s) | size faced)
+   ===================================================================== */
+const FORMATS = {
+  "9max": {name:"9-Max", positions:["UTG","U2","U3","EP","MP","CO","BU","SB","BB"]},
+  "6max": {name:"6-Max", positions:["LJ","HJ","CO","BU","SB","BB"]},
+  "hu":   {name:"Heads-up", positions:["SB","BB"]},
+  "8max": {name:"8-Max (older imports)", positions:["U2","U3","EP","MP","CO","BU","SB","BB"], hidden:true},
+};
+const SITS = [
+  {id:"rfi", short:"RFI",    name:"RFI (unopened)",              slots:[],                     R:"Open",       C:"Limp"},
+  {id:"vslimp", short:"vs Limp", name:"vs Limp",                     slots:["Limper"],             R:"Iso-raise",  C:"Over-limp", X:true},
+  {id:"vsiso", short:"vs Iso", name:"vs Iso-raise (after limping)", slots:["Iso-raiser"], R:"Limp-raise", C:"Call"},
+  {id:"vsopen", short:"vs Open", name:"vs Open",                     slots:["Opener"],             R:"3-bet",      C:"Call"},
+  {id:"sqz", short:"Squeeze",    name:"vs Open + Call (squeeze)",    slots:["Opener","Caller"],    R:"Squeeze",    C:"Call"},
+  {id:"vs3b", short:"vs 3-Bet",   name:"vs 3-bet",                    slots:["3-bettor"],           R:"4-bet",      C:"Call"},
+  {id:"c4b", short:"Cold 4-Bet",    name:"vs Open + 3-bet (cold 4-bet)",slots:["Opener","3-bettor"],  R:"Cold 4-bet", C:"Cold call", aggr:1},
+  {id:"vssqz", short:"vs Squeeze",  name:"vs Squeeze",                  slots:["Squeezer","Caller"],  R:"4-bet",      C:"Call"},
+  {id:"fsqzf", short:"Flat vs Sqz", group:"fsqz", sub:"Opener folds", name:"Flat vs Squeeze (opener folds)", slots:["Opener","Squeezer"], R:"4-bet", C:"Call", aggr:1},
+  {id:"fsqzc", short:"Flat vs Sqz", group:"fsqz", sub:"Opener calls", name:"Flat vs Squeeze (opener calls)", slots:["Opener","Squeezer"], R:"4-bet", C:"Call", aggr:1},
+  {id:"fsqz4", short:"Flat vs Sqz", group:"fsqz", sub:"Opener 4-bets", name:"Flat vs Squeeze (opener 4-bets)", slots:["Opener","Squeezer"], R:"5-bet", C:"Call", aggr:0},
+  {id:"vs4b", short:"vs 4-Bet",   name:"vs 4-bet",                    slots:["4-bettor"],           R:"5-bet",      C:"Call"},
+  {id:"vs5b", short:"vs 5-Bet",   name:"vs 5-bet / jam",              slots:["5-bettor"],           R:"Raise",      C:"Call"},
+  {id:"other", short:"Other",  name:"Other / later action",        slots:["Villain"],            R:"Raise",      C:"Call", optional:true, freeSize:true},
+];
+const SIT = id => SITS.find(s=>s.id===id);
+function spotKey(o){ return [o.fmt,o.pos,o.sit,(o.vs||[]).join("+"),o.sit==="rfi"?"":(o.size||"")].join("|"); }
+function actName(sitId, code){
+  const t=code[0], sz=code.slice(1), s=SIT(sitId)||SITS[0];
+  if (t==="F") return "Fold"; if (t==="X") return "Check"; if (t==="A") return /bet$/.test(s.R) ? s.R+" all-in" : "All-in";
+  if (t==="C") return s.C;
+  return s.R + (sz?" "+sz:"");
+}
+function isAllIn(v){ return /^(all-?in|ai|jam|shove)$/i.test(String(v||"").trim()); }
+function normSize(v){ v=String(v||"").trim(); return isAllIn(v) ? "all-in" : v; }
+function sizeSort(a,b){ const x=Number(a), y=Number(b); if (isNaN(x)!==isNaN(y)) return isNaN(x)?1:-1; return isNaN(x) ? String(a).localeCompare(b) : x-y; }
+function sitNeedsSize(id){ return id!=="rfi"; }
+function rangesAt(key){ return DB.ranges.filter(r=>r.key===key); }
+function getRange(key, action){ return DB.ranges.find(r=>r.key===key && r.action===action) || null; }
+function rangesWhere(f){ return DB.ranges.filter(r=>r.fmt===f.fmt && r.pos===f.pos && r.sit===f.sit && (f.vs===undefined || (r.vs||[]).join("+")===f.vs.join("+")) && (f.size==null || r.size===f.size)); }
+
+/* Where a player's range comes from (their previous voluntary action). null = none linked. */
+function sourceQuery(s, P){
+  const H=s.pos, a=s.vs[0], b=s.vs[1], z=s.size;
+  const Q=(pos,sit,vs,type,hint,size)=>({fmt:s.fmt,pos,sit,vs,type,hint:hint||null,size:size===undefined?null:size});
+  switch(s.sit){
+    case "vslimp": if (P===a) return Q(a,"rfi",[],"C",null,""); break;
+    case "vsopen": if (P===a) return Q(a,"rfi",[],"R",z,""); break;
+    case "vsiso":  if (P===a) return Q(a,"vslimp",[H],"R",z); if (P===H) return Q(H,"rfi",[],"C",null,""); break;
+    case "sqz":    if (P===a) return Q(a,"rfi",[],"R",z,""); if (P===b) return Q(b,"vsopen",[a],"C",null,z); break;
+    case "vs3b":   if (P===a) return Q(a,"vsopen",[H],"R",z); if (P===H) return Q(H,"rfi",[],"R",null,""); break;
+    case "c4b":    if (P===a) return Q(a,"rfi",[],"R",null,""); if (P===b) return Q(b,"vsopen",[a],"R",z); break;
+    case "fsqz4":                 // hero flatted, b squeezed, opener a 4-bet; size faced = the 4-bet
+      if (P===a) return Q(a,"vssqz",[b,H],"R",z);
+      if (P===b) return Q(b,"sqz",[a,H],"R");
+      if (P===H) return Q(H,"vsopen",[a],"C");
+      break;
+    case "fsqzf": case "fsqzc":   // hero flatted the open (a), b squeezed; opener acted before hero
+      if (P===b) return Q(b,"sqz",[a,H],"R",z);
+      if (P===a && s.sit==="fsqzc") return Q(a,"vssqz",[b,H],"C",null,z);
+      if (P===H) return Q(H,"vsopen",[a],"C");
+      break;
+    case "vssqz":  if (P===a) return Q(a,"sqz",[H,b],"R",z); if (P===b) return Q(b,"vsopen",[H],"C"); if (P===H) return Q(H,"rfi",[],"R",null,""); break;
+    case "vs4b":   if (P===a) return Q(a,"vs3b",[H],"R",z); if (P===H) return Q(H,"vsopen",[a],"R"); break;
+    case "vs5b":   if (P===a) return Q(a,"vs4b",[H],"R",z); if (P===H) return Q(H,"vs3b",[a],"R"); break;
+  }
+  return null;
+}
+function sourceCands(q){
+  let c=rangesWhere(q).filter(r=> q.type==="C" ? r.action==="C" : (r.action[0]==="R"||r.action[0]==="A"));
+  if (q.hint){ const ex=c.filter(r=> isAllIn(q.hint) ? r.action==="A" : r.action==="R"+q.hint); if (ex.length) c=ex; }
+  return c;
+}
+function qLabel(q){ return `${q.pos} ${q.type==="C"?SIT(q.sit).C:SIT(q.sit).R}${q.hint?" "+q.hint:""} (${SIT(q.sit).name}${q.vs.length?" vs "+q.vs.join(", "):""})`; }
+function curSpot(){ return {fmt:V.fmt,pos:V.pos,sit:V.sit,vs:V.vs,size:V.size}; }
+function heroReach(){
+  if (!V.key) return null; const q=sourceQuery(curSpot(), V.pos); if (!q) return null;
+  const c=sourceCands(q); return c.length===1 ? c[0] : null;
+}
+function oppInfo(){
+  if (!V.key || !V.opp) return null;
+  const q=sourceQuery(curSpot(), V.opp); if (!q) return {none:true};
+  const cands=sourceCands(q);
+  const r = cands.length===1 ? cands[0] : (cands.find(x=>x.id===V.oppPick[V.opp]) || null);
+  const prefill={fmt:q.fmt,pos:q.pos,sit:q.sit,vs:[...q.vs],size:q.size==null?"":q.size,action:q.type==="C"?"C":(isAllIn(q.hint)?"A":"R"+(q.hint||""))};
+  return {q, cands, r, label:qLabel(q), prefill, ambiguous:cands.length>1 && !r,
+          name: r ? `${actName(r.sit, r.action)}${r.sit!=="rfi"&&r.size?" (vs "+r.size+")":""}` : ""};
+}
+
+function heroData(){
+  if (!V.key) return null;
+  const list=[...rangesAt(V.key)]; const fs=foldStatus(V.key); let conflicts=[], reachMissing=null;
+  if (fs.state==="infer"){
+    const reach=heroReach();
+    const q=sourceQuery(curSpot(), V.pos);
+    if (q && !reach) reachMissing={q, n:sourceCands(q).length};
+    const inf=inferFold(list, reach); conflicts=inf.conflicts;
+    list.push({action:"F", freqs:inf.freqs, inferred:true, key:V.key, pos:V.pos});
+  }
+  const codes=actionOrder(list.map(r=>r.action));
+  return {list, codes, byCode:Object.fromEntries(list.map(r=>[r.action,r])), fold:fs, conflicts, reachMissing, inferred:fs.state==="infer"};
+}
+
+/* ---------- view state ---------- */
+const V = { fmt:"9max", pos:null, sit:"rfi", vs:[], size:"", key:null, need:"", heroTab:"all", opp:null, oppPick:{}, hand:null, rng:null };
+function positions(){ return FORMATS[V.fmt].positions; }
+function refresh(opts={}){
+  const s=SIT(V.sit); const prevKey=V.key;
+  V.vs = s.slots.map((_,i)=>V.vs[i]||"");
+  V.need="";
+  if (!V.pos) V.need="Choose your position (Hero) above.";
+  else { const miss=s.slots.findIndex((sl,i)=>!V.vs[i] && !s.optional); if (miss>=0) V.need=`Choose the ${s.slots[miss].toLowerCase()} position above.`; }
+  if (!V.need && sitNeedsSize(V.sit)){
+    const sizes=[...new Set(rangesWhere({fmt:V.fmt,pos:V.pos,sit:V.sit,vs:V.vs}).map(r=>r.size))];
+    if (!sizes.includes(V.size)){ V.size = sizes.length===1 ? sizes[0] : ""; if (sizes.length>1) V.need="Choose the size above."; }
+  }
+  if (V.sit==="rfi") V.size="";
+  V.key = V.need ? null : spotKey(curSpot());
+  const codes=V.key?rangesAt(V.key).map(r=>r.action):[];
+  if (opts.heroTab) V.heroTab=opts.heroTab; else if (V.heroTab!=="all" && !codes.includes(V.heroTab) && !["F","C","R","X"].includes(V.heroTab)) V.heroTab="all";
+  const vill=V.vs.filter(Boolean);
+  if (!vill.includes(V.opp)) V.opp = vill[s.aggr||0] || vill[0] || null;
+  if (V.key!==prevKey || opts.reroll){ V.rng=roll(); }
+  renderAll();
+}
+function renderTop(){
+  // format
+  const fs=$("selFmt"); const has8=DB.ranges.some(r=>r.fmt==="8max");
+  fs.innerHTML=Object.entries(FORMATS).filter(([k,f])=>!f.hidden||has8||V.fmt===k).map(([k,f])=>`<option value="${k}"${k===V.fmt?" selected":""}>${f.name}</option>`).join("");
+  // hero buttons
+  const pb=$("posBtns"); pb.innerHTML="";
+  for (const p of positions()){ const b=document.createElement("button"); b.className="posbtn"+(V.pos===p?" on":""); b.textContent=p;
+    b.onclick=()=>{ V.pos=p; V.vs=[]; V.slot=null; V.size=""; V.oppPick={}; autoPick(); refresh(); }; pb.appendChild(b); }
+  // situation buttons
+  const sb=$("sitBtns"); sb.innerHTML="";
+  const cur=SIT(V.sit), seenG=new Set();
+  const pick=(id, keepVillains)=>{ V.sit=id; if (!keepVillains){ V.vs=[]; V.slot=null; } V.size=""; V.oppPick={}; V.heroTab="all"; if (!keepVillains || !V.vs.some(Boolean)) autoPick(); refresh(); };
+  for (const x of SITS){ if (x.group){ if (seenG.has(x.group)) continue; seenG.add(x.group); }
+    const on = x.group ? cur.group===x.group : V.sit===x.id;
+    const b=document.createElement("button"); b.textContent=x.short; b.title=x.group?"Flat vs Squeeze":x.name; b.className=on?"on":"";
+    b.onclick=()=>{ if (on && x.group) return; pick(x.id,false); }; sb.appendChild(b); }
+  const sub=$("subBtns"); sub.innerHTML=""; sub.style.display=cur.group?"flex":"none";
+  if (cur.group){ sub.insertAdjacentHTML("beforeend",`<span class="lbl">Opener</span>`); }
+  if (cur.group) for (const x of SITS.filter(y=>y.group===cur.group)){ const b=document.createElement("button"); b.textContent=x.sub.replace(/^Opener /,""); b.title=x.sub; b.className=V.sit===x.id?"on":"";
+    b.onclick=()=>pick(x.id,true); sub.appendChild(b); }
+  // size buttons: only when more than one size is imported for this spot
+  const sw=$("sizeWrap"), sz=$("sizeBtns"); sz.innerHTML="";
+  const sizes = (sitNeedsSize(V.sit) && V.pos && SIT(V.sit).slots.every((sl,i)=>V.vs[i]||SIT(V.sit).optional))
+    ? [...new Set(rangesWhere({fmt:V.fmt,pos:V.pos,sit:V.sit,vs:V.vs}).map(r=>r.size))].sort(sizeSort) : [];
+  sw.style.display = sizes.length>1 ? "flex" : "none";
+  for (const x of sizes){ const b=document.createElement("button"); b.textContent=x||"(none)"; b.className=V.size===x?"on":""; b.onclick=()=>{ V.size=x; refresh(); }; sz.appendChild(b); }
+  // title
+  $("spotTitle").innerHTML = V.key ? `${V.pos} ${SIT(V.sit).name}${V.vs.filter(Boolean).length?" vs "+V.vs.filter(Boolean).join(" + "):""}${V.size?" · "+esc(V.size):""}` : `<span class="warn">${V.need}</span>`;
+  $("rng").textContent = V.key ? V.rng : "--";
+}
+/* When a situation is chosen and exactly one imported spot fits, fill in villains + size */
+function autoPick(){
+  if (!V.pos) return; const s=SIT(V.sit); if (!s.slots.length) return;
+  if (V.vs.some(Boolean)) return;
+  const keys=[...new Set(rangesWhere({fmt:V.fmt,pos:V.pos,sit:V.sit}).map(r=>r.key))];
+  if (keys.length===1){ const r=rangesAt(keys[0])[0]; V.vs=[...r.vs]; V.size=r.size; }
+}
+/* Imported actions plus placeholders for the standard ones (Call / Raise / Fold) so a missing range can be imported in one tap */
+function heroButtons(hd){
+  const s=SIT(V.sit); const have=hd.codes; const out=[...have];
+  if (!have.includes("C")) out.push("C");
+  if (s.X && !have.includes("X")) out.push("X");
+  if (!have.some(c=>c[0]==="R")) out.push("R");
+  if ((V.sit==="vs4b"||V.sit==="fsqz4") && !have.includes("A")) out.push("A");          // 5-bet 80 and 5-bet all-in
+  if (!have.includes("F")) out.push("F");
+  return actionOrder(out);
+}
+function renderTabs(){
+  const ht=$("heroTabs"), ot=$("oppTabs"); ht.innerHTML=""; ot.innerHTML="";
+  renderVillainPicker();
+  if (!V.key) return;
+  const hd=heroData();
+  ht.insertAdjacentHTML("beforeend",`<span class="label">Hero ${V.pos}</span>`);
+  const mk=(code,label,color)=>{ const b=document.createElement("button"); b.className=V.heroTab===code?"on":"";
+    b.innerHTML=(color?`<span class="swatch" style="background:${color}"></span>`:"")+label; b.onclick=()=>{V.heroTab=code; renderAll();}; ht.appendChild(b); };
+  mk("all","All actions");
+  for (const c of heroButtons(hd)){ const have=hd.byCode[c];
+    mk(c, actName(V.sit,c).trim()+(have&&have.inferred?" (inferred)":"")+(have?"":" +"), have?actionColor(c,hd.codes):null);
+    if (!have) ht.lastChild.style.cssText="border-style:dashed;color:var(--muted)"; }
+  const oi=oppInfo();
+  if (oi && oi.cands && oi.cands.length>1){   // villain has several matching ranges: pick one, never guess
+    ot.insertAdjacentHTML("beforeend",`<span class="label">${V.opp} range</span>`);
+    for (const r of oi.cands){ const b=document.createElement("button"); b.className=(oi.r&&oi.r.id===r.id)?"on":"";
+      b.textContent=actName(r.sit,r.action)+(r.sit!=="rfi"&&r.size?" vs "+r.size:""); b.onclick=()=>{ V.oppPick[V.opp]=r.id; renderAll(); }; ot.appendChild(b); }
+  }
+}
+/* Villain picker above the opponent grid: positions always visible, one tap to switch.
+   Two-villain spots show a small tab per villain; the highlighted tab is the one being set and shown. */
+function renderVillainPicker(){
+  const ot=$("oppTabs"); const s=SIT(V.sit);
+  if (!V.pos) return;
+  if (!s.slots.length){ ot.insertAdjacentHTML("beforeend",`<span class="muted" style="font-size:13px">Unopened pot - no villain</span>`); return; }
+  const empty=s.slots.findIndex((sl,i)=>!V.vs[i]);
+  if (V.slot==null || V.slot>=s.slots.length) V.slot = empty>=0 ? empty : (s.aggr||0);
+  const act=V.slot;
+  if (s.slots.length>1){
+    s.slots.forEach((sl,i)=>{ const b=document.createElement("button"); b.className="small"+(i===act?" on":"");
+      b.innerHTML=`<span class="slbl" style="font-size:11px;opacity:.75">${({Opener:"Open",Squeezer:"Sqz",Caller:"Call","3-bettor":"3B"})[sl]||sl}</span> ${V.vs[i]||"?"}`; b.title=sl;
+      b.onclick=()=>{ V.slot=i; if (V.vs[i]) V.opp=V.vs[i]; renderAll(); }; ot.appendChild(b); });
+  } else ot.insertAdjacentHTML("beforeend",`<span class="label">${s.slots[0]}</span>`);
+  for (const p of positions().filter(p=>p!==V.pos && !V.vs.some((x,j)=>j!==act && x===p))){
+    const b=document.createElement("button"); b.className="vb"+(V.vs[act]===p?" on":""); b.textContent=p;
+    b.onclick=()=>{ V.vs[act]=p; V.opp=p; V.oppPick={}; V.size="";
+      const next=s.slots.findIndex((sl,i)=>!V.vs[i]); if (next>=0) V.slot=next;      // fill the other villain next
+      refresh(); };
+    ot.appendChild(b);
+  }
+}
+function overlayImport(gridId, msg, prefill){
+  const d=document.createElement("div"); d.className="overlay"; d.innerHTML=`<div>${msg}</div>`;
+  if (prefill){ const b=document.createElement("button"); b.className="primary"; b.textContent="Import it now";
+    b.onclick=()=>openImport(prefill); d.appendChild(b); }
+  $(gridId).appendChild(d);
+}
+
+/* ---------- default sizes (Import form only; never used to pick a spot) ---------- */
+const DEF_LABELS=[["open","Open / single-raised pot"],["tbIP","3-bet IP"],["tbSB","3-bet SB"],["tbBB","3-bet BB"],["fb","4-bet"],["fvb","5-bet"]];
+function defS(){ return {open:"3",tbIP:"12",tbSB:"18",tbBB:"20",fb:"40",fvb:"80",...(DB.settings.defSizes||{})}; }
+function threeBetSize(pos){ const d=defS(); return pos==="SB"?d.tbSB : pos==="BB"?d.tbBB : d.tbIP; }
+function defaultFaced(m){ const d=defS();
+  switch(m.sit){ case "vsopen": case "sqz": return d.open;
+    case "vs3b": return m.vs[0]?threeBetSize(m.vs[0]):"";
+    case "c4b":  return m.vs[1]?threeBetSize(m.vs[1]):"";
+    case "vs4b": case "fsqz4": return d.fb;
+    case "vs5b": return d.fvb; }
+  return ""; }
+function defaultRaise(m){ const d=defS();
+  switch(m.sit){ case "rfi": return d.open;
+    case "vsopen": return m.pos?threeBetSize(m.pos):"";
+    case "vs3b": case "c4b": case "vssqz": case "fsqzf": case "fsqzc": return d.fb;
+    case "vs4b": case "fsqz4": return d.fvb; }
+  return ""; }
+function applyDefaults(){
+  if (sitNeedsSize(IMP.sit) && (IMP.faceAuto || !IMP.size)){ const v=defaultFaced(IMP); if (v || IMP.faceAuto){ IMP.size=v; IMP.faceAuto=true; } }
+  const rs=$("impSize");
+  if (IMP.action==="R" && (IMP.raiseAuto || !rs.value.trim())){ const v=defaultRaise(IMP); if (v || IMP.raiseAuto){ rs.value=v; IMP.raiseAuto=true; } }
+}
+function renderDefSizes(){
+  const el=$("defSizes"); if (!el) return; const d=defS(); el.innerHTML="";
+  for (const [k,l] of DEF_LABELS){ const w=document.createElement("label"); w.style.cssText="display:flex;gap:4px;align-items:center";
+    w.innerHTML=`${l} <input type="text" inputmode="decimal" value="${esc(d[k])}" style="width:56px">`;
+    w.querySelector("input").onchange=e=>{ DB.settings.defSizes={...defS(),[k]:e.target.value.trim()}; persist(); };
+    el.appendChild(w); }
+}
+
+/* ---------- edit an existing range: open the Import form filled in ---------- */
+function rangeText(r){ if (r.raw && r.raw.trim()) return r.raw;
+  return HANDS.filter(h=>r.freqs[h]!==undefined).map(h=>r.freqs[h]==="1"?h:`${h}:${r.freqs[h]}`).join(", "); }
+function editRange(r){
+  openImport({fmt:r.fmt,pos:r.pos,sit:r.sit,vs:[...(r.vs||[])],size:r.size,action:r.action});
+  IMP.editId=r.id; IMP.faceAuto=false; IMP.raiseAuto=false;
+  $("impText").value=rangeText(r); $("impNote").value=r.note||"";
+  renderImport(); $("impSave").textContent="Save changes";
+}
+function editBtn(head, r){ if (!r || r.inferred) return;
+  const b=document.createElement("button"); b.textContent="Edit"; b.style.cssText="min-height:22px;padding:0 9px;font-size:12px;border-radius:7px;margin-left:8px";
+  b.onclick=()=>editRange(r); head.querySelector("b").after(b); }
+
+/* ---------- import ---------- */
+let IMP={fmt:"9max",pos:"",sit:"rfi",vs:[],size:"",action:null};
+function openImport(prefill){
+  const p=prefill||{fmt:V.fmt,pos:V.pos||"",sit:V.sit,vs:[...V.vs],size:V.size};
+  IMP={fmt:p.fmt,pos:p.pos||"",sit:p.sit,vs:[...(p.vs||[])],size:p.size||"",action:p.action?p.action[0]:null, editId:null, faceAuto:!p.size, raiseAuto:!(p.action&&p.action.length>1)};
+  $("impSize").value = p.action && p.action[0]==="R" ? p.action.slice(1) : "";
+  $("impSave").textContent="Save range";
+  openDrawer("drawerImport"); renderImport();
+}
+function renderImport(){
+  const el=$("impSpot"); const s=SIT(IMP.sit); IMP.vs=s.slots.map((_,i)=>IMP.vs[i]||"");
+  applyDefaults();
+  const P=FORMATS[IMP.fmt].positions;
+  const opt=(list,val,blank)=>(blank!==undefined?`<option value="">${blank}</option>`:"")+list.map(([v,l])=>`<option value="${v}"${v===val?" selected":""}>${l}</option>`).join("");
+  let h=`<span class="lbl">Format</span><select data-k="fmt">${opt(Object.entries(FORMATS).map(([k,f])=>[k,f.name]),IMP.fmt)}</select>
+    <span class="lbl">Acting position</span><select data-k="pos">${opt(P.map(x=>[x,x]),IMP.pos,"—")}</select>
+    <span class="lbl">Facing</span><select data-k="sit">${opt(SITS.map(x=>[x.id,x.name]),IMP.sit)}</select>`;
+  s.slots.forEach((sl,i)=>{ h+=`<span class="lbl">${sl}</span><select data-k="vs" data-i="${i}">${opt(P.filter(x=>x!==IMP.pos).map(x=>[x,x]),IMP.vs[i],s.optional?"(none)":"—")}</select>`; });
+  if (sitNeedsSize(IMP.sit)) h+=`<span class="lbl">${s.freeSize?"Spot label / size":"Size faced"}</span><input type="text" data-k="size" value="${esc(IMP.size)}" placeholder="${s.freeSize?"e.g. BU limp, SB raise 4":"e.g. 2.5 or all-in"}" style="width:170px">`;
+  el.innerHTML=h;
+  el.querySelectorAll("select,input").forEach(x=>{
+    const ev = x.tagName==="INPUT" ? "input" : "change";
+    x.addEventListener(ev, ()=>{ const k=x.dataset.k;
+      if (k==="vs") IMP.vs[+x.dataset.i]=x.value; else IMP[k]=x.value;
+      if (k==="size") IMP.faceAuto=false;
+      if (k==="sit"){ IMP.vs=[]; IMP.action=null; } if (k==="fmt"){ IMP.pos=""; IMP.vs=[]; }
+      if (k!=="size") renderImport(); });
+  });
+  const row=$("impActions"); row.innerHTML="";
+  const acts=[["F","Fold"]].concat(s.X?[["X","Check"]]:[],[["C",s.C],["R",s.R],["A",actName(IMP.sit,"A")]]);
+  for (const [c,l] of acts){ const b=document.createElement("button"); b.textContent=l; b.className=IMP.action===c?"on":""; b.onclick=()=>{IMP.action=c; renderImport();}; row.appendChild(b); }
+  $("impSize").disabled = IMP.action!=="R";
+  $("impSize").oninput=()=>{ IMP.raiseAuto=false; };
+  previewImport();
+}
+function saveImport(){
+  const p=previewImport(); if(!p){ toast("Paste a range first"); return; }
+  if (p.errors.length){ toast("Fix the errors shown before saving"); return; }
+  const s=SIT(IMP.sit);
+  if (!IMP.pos){ toast("Choose the acting position"); return; }
+  const miss=s.slots.findIndex((sl,i)=>!IMP.vs[i] && !s.optional); if (miss>=0){ toast(`Choose the ${s.slots[miss].toLowerCase()} position`); return; }
+  const size=sitNeedsSize(IMP.sit) ? (s.freeSize ? String(IMP.size||"").trim() : normSize(IMP.size)) : "";
+  if (sitNeedsSize(IMP.sit) && !s.freeSize && !s.X && IMP.sit!=="vslimp" && !/^[0-9]*\.?[0-9]+$/.test(size) && size!=="all-in"){ toast("Enter the size faced, e.g. 2.5 (or all-in)"); return; }
+  if (!IMP.action){ toast("Choose which action this range is"); return; }
+  let code=IMP.action;
+  if (code==="R"){ const v=$("impSize").value.trim(); if(!/^[0-9]*\.?[0-9]+$/.test(v)){ toast("Enter the raise size (e.g. 8)"); return; } code="R"+v; }
+  const spot={fmt:IMP.fmt,pos:IMP.pos,sit:IMP.sit,vs:[...IMP.vs],size};
+  const rec={id:uid(), key:spotKey(spot), ...spot, action:code, raw:$("impText").value, freqs:p.freqs,
+    imported:new Date().toISOString(), source:"paste", note:$("impNote").value.trim()};
+  const orig = IMP.editId ? DB.ranges.find(r=>r.id===IMP.editId) : null;
+  let existing=getRange(rec.key, rec.action); if (existing===orig) existing=null;
+  if (orig){ rec.id=orig.id; rec.imported=orig.imported; rec.edited=new Date().toISOString(); rec.source=orig.source; }
+  const allNF=$("impAllNonFold").checked;
+  const doSave=()=>{ if(existing) DB.ranges=DB.ranges.filter(r=>r!==existing);
+    if (orig){ DB.ranges=DB.ranges.filter(r=>r!==orig);
+      const conf=DB.spots[orig.key];                                   // keep a fold confirmation in step with the edit
+      if (conf && conf.allNonFold && conf.allNonFold.includes(orig.action)){
+        conf.allNonFold=conf.allNonFold.filter(c=>c!==orig.action);
+        if (orig.key===rec.key && rec.action!=="F") conf.allNonFold.push(rec.action); } }
+    DB.ranges.push(rec);
+    if (allNF && code!=="F") setAllNonFold(rec.key,true); persist(); $("impAllNonFold").checked=false;
+    toast(`${orig?"Updated":"Saved"}: ${rec.pos} ${actName(rec.sit,code)}${existing?" (replaced)":""}`);
+    $("impText").value=""; $("impNote").value=""; IMP.action=null; IMP.editId=null; $("impSave").textContent="Save range"; renderImport();
+    if (orig) closeDrawers();
+    V.fmt=rec.fmt; V.pos=rec.pos; V.sit=rec.sit; V.vs=[...rec.vs]; V.size=rec.size; refresh({heroTab:code}); };
+  if (existing) confirmBox(`A range for ${rec.pos} ${actName(rec.sit,code)} at this spot already exists. Replace it?`, doSave); else doSave();
+}
+
+/* ---------- convert V1.0/V1.1 (action-history) records ---------- */
+function nodeToSpot(node){
+  const st=St.fromKey(node); const a=st.actor(); const t=spotType(st); const R=st.raisers;
+  let lastSize=""; for (let i=st.actions.length-1;i>=0;i--){ const c=st.actions[i][1]; if (c[0]==="R"){ lastSize=c.slice(1); break; } if (c[0]==="A"){ lastSize="all-in"; break; } }
+  const caller=st.inCallers.find(p=>p!==a)||"";
+  let sit="other", vs=[R[R.length-1]||""], size=describeHistory(st);
+  if (t==="RFI"){ sit="rfi"; vs=[]; size=""; }
+  else if (t==="facing open"){ sit="vsopen"; vs=[R[0]]; size=lastSize; }
+  else if (t==="squeeze spot"){ sit="sqz"; vs=[R[0],caller]; size=lastSize; }
+  else if (t==="facing 3-bet"){ sit="vs3b"; vs=[R[1]]; size=lastSize; }
+  else if (t==="cold 4-bet"){ sit="c4b"; vs=[R[0],R[1]]; size=lastSize; }
+  else if (t==="facing squeeze"){ sit="vssqz"; vs=[R[1],caller]; size=lastSize; }
+  else if (t==="facing 4-bet"){ sit="vs4b"; vs=[R[2]]; size=lastSize; }
+  const spot={fmt:"8max",pos:a,sit,vs,size}; spot.key=spotKey(spot); return spot;
+}
+function migrateDB(db){
+  let n=0;
+  db.ranges=(db.ranges||[]).map(r=>{ if (r.key) return r; n++; const sp=nodeToSpot(r.node); const out={...r,...sp}; delete out.actor; return out; });
+  const spots={}; for (const [k,v] of Object.entries(db.spots||{})){ if (k.includes("|")) spots[k]=v; else { try{ spots[nodeToSpot(k).key]=v; }catch(e){} } }
+  db.spots=spots; db.version=2; return n;
+}
+async function restoreBackup(file){
+  try{
+    const j=JSON.parse(await file.text());
+    if (j.app!=="atlas" || !Array.isArray(j.ranges)) throw new Error("not an Atlas backup file");
+    migrateDB(j);
+    for (const r of j.ranges){ if(!r.key||!r.freqs||!r.action) throw new Error("damaged range entry"); }
+    const mode=document.querySelector('input[name=restoreMode]:checked').value;
+    confirmBox(mode==="replace" ? `Replace ALL current ranges with the ${j.ranges.length} in this backup?` :
+      `Merge ${j.ranges.length} ranges into the current data? (same spot + action: the backup's version wins)`, ()=>{
+      if (mode==="replace"){ DB.ranges=j.ranges; DB.spots=j.spots||{}; }
+      else { for (const r of j.ranges){ DB.ranges=DB.ranges.filter(x=>!(x.key===r.key&&x.action===r.action)); DB.ranges.push(r); }
+             DB.spots={...DB.spots, ...(j.spots||{})}; }
+      if (j.settings) DB.settings={...DB.settings,...j.settings};
+      persist(); toast("Backup restored"); renderData(); refresh(); });
+  }catch(e){ toast("Restore failed: "+e.message); }
+}
+function openDrawer(id){ closeDrawers(); $(id).classList.add("open"); $("scrim").classList.add("show"); if (id==="drawerData") renderData(); if (id==="drawerBoard") renderBoard(); }
+
+function wire(){
+  buildGrid($("heroGrid"), heroCells, "hero"); buildGrid($("oppGrid"), oppCells, "opp");
+  $("btnImport").onclick=()=>openImport(null); $("closeImport").onclick=closeDrawers;
+  $("btnData").onclick=()=>openDrawer("drawerData"); $("closeData").onclick=closeDrawers;
+  $("closeBoard").onclick=closeDrawers; $("boardClear").onclick=()=>{ $("boardText").value=""; setBoard([]); };
+  $("boardText").addEventListener("input",e=>setBoard(parseBoard(e.target.value)));
+  $("scrim").onclick=closeDrawers; $("modal").onclick=e=>{ if(e.target.id==="modal") hideModal(); };
+  $("btnRoll").onclick=()=>{ V.rng=roll(); renderTop(); renderHand(); };
+  $("rng").onclick=$("btnRoll").onclick;
+  $("selFmt").onchange=e=>{ V.fmt=e.target.value; V.pos=null; V.vs=[]; V.size=""; refresh(); };
+  document.querySelectorAll("#viewBtns button").forEach(b=>b.onclick=()=>{ DB.settings.view=b.dataset.v; persist(); renderAll(); });
+  $("impText").addEventListener("input",previewImport);
+  $("impSave").onclick=saveImport;
+  $("btnExport").onclick=exportBackup; $("btnShare").onclick=shareBackup;
+  $("fileBackup").onchange=e=>{ if(e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value=""; };
+  $("rngAggr").onclick=()=>{ DB.settings.rngOrder="aggr"; persist(); renderData(); renderAll(); };
+  $("rngPass").onclick=()=>{ DB.settings.rngOrder="pass"; persist(); renderData(); renderAll(); };
+  $("optFreq").onchange=e=>{ DB.settings.showFreq=e.target.checked; persist(); renderGrids(); };
+  $("btnWipe").onclick=()=>confirmBox("Delete ALL imported ranges on this device? Export a backup first if unsure.",()=>{ DB.ranges=[]; DB.spots={}; persist(); renderAll(); renderData(); refresh(); });
+}
+async function start(){
+  wire();
+  await Store.open();
+  const saved=await Store.load();
+  if (saved && saved.app==="atlas"){ DB={...DB,...saved, spots:saved.spots||{}, settings:{...DB.settings,...(saved.settings||{})}};
+    if (migrateDB(DB)) persist(); }
+  try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+  refresh();
+  if ("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
+}
+window.__atlas={classify, boardBreakdown, parseBoard, cardsOf, FORMATS, SITS, spotKey, sourceQuery, sourceCands, oppInfo, heroData, heroReach, inferFold, foldStatus, setAllNonFold, parseRange, rangeStats,
+  rngDecision, refresh, migrateDB, nodeToSpot, V, get DB(){return DB}, set DB(v){DB=v}, persist};
+start();
+
+</script>
+</body>
+</html>
